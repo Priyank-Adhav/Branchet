@@ -16,3 +16,23 @@ management:
     health:
       show-details: never
 
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+
+resume:
+  compile:
+    input-directory: ${COMPILE_INPUT_DIRECTORY:/compile-data/input}
+    output-directory: ${COMPILE_OUTPUT_DIRECTORY:/compile-data/output}
+    request-topic: ${COMPILE_REQUEST_TOPIC:compile-requests}
+    result-topic: ${COMPILE_RESULT_TOPIC:compile-results}
+    runtime: ${COMPILE_RUNTIME:runsc}
+    image: ${COMPILE_IMAGE:resume-texlive-sandbox:local}
+

@@ -1,0 +1,111 @@
+package dev.resumegit.workspace.compile;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+@RestController
+@RequestMapping("/api/compiles")
+public class CompileRequestController {
+
+    private static final int MAX_SOURCE_BYTES = 128 * 1024;
+
+    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final CompileStatusStore statuses;
+    private final Path inputDirectory;
+    private final Path outputDirectory;
+    private final String requestTopic;
+
+    public CompileRequestController(
+            KafkaTemplate<String, String> kafkaTemplate,
+            CompileStatusStore statuses,
+            @Value("${resume.compile.input-directory}") String inputDirectory,
+            @Value("${resume.compile.output-directory}") String outputDirectory,
+            @Value("${resume.compile.request-topic}") String requestTopic) {
+        this.kafkaTemplate = kafkaTemplate;
+        this.statuses = statuses;
+        this.inputDirectory = Path.of(inputDirectory);
+        this.outputDirectory = Path.of(outputDirectory);
+        this.requestTopic = requestTopic;
+    }
+
+    @PostMapping
+    public ResponseEntity<CompileStatus> submit(@RequestBody CompileSubmission submission) {
+        if (submission.source() == null || submission.source().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add LaTeX source before compiling.");
+        }
+        byte[] source = submission.source().getBytes(StandardCharsets.UTF_8);
+        if (source.length > MAX_SOURCE_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "LaTeX source must be 128 KiB or smaller.");
+        }
+
+        CompilerEngine engine = submission.engine() == null ? CompilerEngine.PDFLATEX : submission.engine();
+        UUID id = UUID.randomUUID();
+        Path sourceFile = inputDirectory.resolve(id.toString()).resolve("main.tex");
+        try {
+            Files.createDirectories(sourceFile.getParent());
+            Files.write(sourceFile, source);
+            CompileStatus queued = statuses.createQueued(id);
+            kafkaTemplate.send(requestTopic, id.toString(), CompileJobCodec.request(id, engine))
+                    .get(5, TimeUnit.SECONDS);
+            return ResponseEntity.accepted().body(queued);
+        } catch (Exception e) {
+            deleteSourceDirectory(sourceFile.getParent());
+            statuses.update(id, CompileState.FAILED, "The compile request could not be queued.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "The compile service is temporarily unavailable.");
+        }
+    }
+
+    @GetMapping("/{id}")
+    public CompileStatus status(@PathVariable UUID id) {
+        return statuses.find(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compile job not found."));
+    }
+
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<FileSystemResource> pdf(@PathVariable UUID id) {
+        CompileStatus status = statuses.find(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compile job not found."));
+        if (status.state() != CompileState.SUCCEEDED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The PDF is not ready yet.");
+        }
+        Path file = outputDirectory.resolve(id + ".pdf").normalize();
+        if (!file.startsWith(outputDirectory.normalize()) || !Files.isRegularFile(file)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The compiled PDF is no longer available.");
+        }
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=resume.pdf")
+                .body(new FileSystemResource(file));
+    }
+
+    private static void deleteSourceDirectory(Path directory) {
+        try {
+            Files.deleteIfExists(directory.resolve("main.tex"));
+            Files.deleteIfExists(directory);
+        } catch (IOException ignored) {
+            // No source text or filesystem detail is written to logs.
+        }
+    }
+}
