@@ -14,8 +14,10 @@
 - Frontend: React and TypeScript; CodeMirror 6 is the planned editor.
 - OAuth starts with Google only.
 - Git-backed versioning will use embedded JGit and one bare repository per project on disk.
-- The API is the only application service in Phase 0. Cloud deployment is deferred.
+- The API was the only application service in Phase 0; Phase 1 adds a separate compile-worker process. Cloud deployment is deferred.
 - Compose infrastructure is for local development only; its default credentials are not production secrets.
+- The compile worker is a separate Compose process; only it receives the container-runtime socket.
+- The current local worker socket access is root-equivalent when pointed at a rootful Docker daemon. Never expose this setup publicly; deployment needs a rootless/dedicated runtime boundary reviewed first.
 
 ## Development
 - Run the application checks with `mvn verify` when Maven and Java 21 are available.
