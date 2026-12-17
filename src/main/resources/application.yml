@@ -1,0 +1,18 @@
+server:
+  port: 8080
+
+management:
+  metrics:
+    tags:
+      application: resume-workspace
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+
