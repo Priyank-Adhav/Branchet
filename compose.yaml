@@ -17,14 +17,20 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=10001,gid=10001
     environment:
+      JAVA_TOOL_OPTIONS: -Duser.home=/tmp
       SPRING_PROFILES_ACTIVE: api
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DATABASE_URL: jdbc:postgresql://postgres:5432/resume_dev
+      DATABASE_USER: resume_dev
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only_change_me}
+      GIT_REPOSITORIES_DIRECTORY: /data/repositories
       COMPILE_INPUT_DIRECTORY: /compile-data/input
       COMPILE_OUTPUT_DIRECTORY: /compile-data/output
       COMPILE_RUNTIME: ${COMPILE_RUNTIME:-runsc}
       COMPILE_IMAGE: resume-texlive-sandbox:local
     volumes:
       - compile_data:/compile-data
+      - git_repositories:/data/repositories
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,9 +51,13 @@ services:
     group_add:
       - "${DOCKER_GID:-999}"
     environment:
+      JAVA_TOOL_OPTIONS: -Duser.home=/tmp
       SPRING_PROFILES_ACTIVE: worker
       SPRING_MAIN_WEB_APPLICATION_TYPE: none
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DATABASE_URL: jdbc:postgresql://postgres:5432/resume_dev
+      DATABASE_USER: resume_dev
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only_change_me}
       COMPILE_INPUT_DIRECTORY: /compile-data/input
       COMPILE_OUTPUT_DIRECTORY: /compile-data/output
       COMPILE_RUNTIME: ${COMPILE_RUNTIME:-runsc}
@@ -56,6 +66,8 @@ services:
       - compile_data:/compile-data
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
     depends_on:
+      postgres:
+        condition: service_healthy
       kafka:
         condition: service_healthy
   postgres:
@@ -133,3 +145,4 @@ volumes:
   prometheus_data:
   grafana_data:
   compile_data:
+  git_repositories:
