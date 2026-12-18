@@ -17,6 +17,12 @@ management:
       show-details: never
 
 spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/resume_dev}
+    username: ${DATABASE_USER:resume_dev}
+    password: ${DATABASE_PASSWORD:local_dev_only_change_me}
+  flyway:
+    enabled: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -28,6 +34,8 @@ spring:
       auto-offset-reset: earliest
 
 resume:
+  versioning:
+    repositories-directory: ${GIT_REPOSITORIES_DIRECTORY:./data/repositories}
   compile:
     input-directory: ${COMPILE_INPUT_DIRECTORY:/compile-data/input}
     output-directory: ${COMPILE_OUTPUT_DIRECTORY:/compile-data/output}
