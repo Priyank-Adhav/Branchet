@@ -1,21 +1,18 @@
 package dev.resumegit.workspace.compile;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
 class CompileRequestControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CompileRequestController(
+            null, new CompileStatusStore(), "/tmp/test-input", "/tmp/test-output", "requests"))
+            .build();
 
     @Test
     void rejectsEmptySourceBeforeQueueing() throws Exception {
