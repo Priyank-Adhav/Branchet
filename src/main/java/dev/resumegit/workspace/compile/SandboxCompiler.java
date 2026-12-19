@@ -51,8 +51,12 @@ public class SandboxCompiler {
 
             List<String> createArgs = new ArrayList<>(List.of("docker"));
             createArgs.addAll(SandboxContainerPolicy.createArguments(name, runtime, image));
-            if (!run(createArgs, COMMAND_TIMEOUT)) {
-                return Outcome.failed("The compile sandbox could not be started.");
+            CommandResult createResult = runCapturingError(createArgs, COMMAND_TIMEOUT);
+            if (!createResult.succeeded()) {
+                String detail = sanitizeRuntimeError(createResult.error());
+                return Outcome.failed(detail.isBlank()
+                        ? "The compile sandbox could not be started. Check that Docker, runsc, and the TeX image are available."
+                        : "The compile sandbox could not be started: " + detail);
             }
             if (!run(List.of("docker", "start", name), COMMAND_TIMEOUT)
                     || !runWithInput(SandboxContainerPolicy.sourceInputArguments(name), sourceFile, COMMAND_TIMEOUT)) {
@@ -156,6 +160,35 @@ public class SandboxCompiler {
         }
         return process.exitValue() == 0;
     }
+
+    private static CommandResult runCapturingError(List<String> command, Duration timeout)
+            throws IOException, InterruptedException {
+        Path errorFile = Files.createTempFile("compile-runtime-", ".stderr");
+        try {
+            ProcessBuilder builder = new ProcessBuilder(command);
+            builder.redirectOutput(Path.of("/dev/null").toFile());
+            builder.redirectError(errorFile.toFile());
+            Process process = builder.start();
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                return new CommandResult(false, "Docker command timed out.");
+            }
+            String error = Files.size(errorFile) > 0
+                    ? Files.readString(errorFile, java.nio.charset.StandardCharsets.UTF_8).substring(0,
+                            (int) Math.min(Files.size(errorFile), 2048))
+                    : "";
+            return new CommandResult(process.exitValue() == 0, error);
+        } finally {
+            Files.deleteIfExists(errorFile);
+        }
+    }
+
+    private static String sanitizeRuntimeError(String error) {
+        if (error == null) return "";
+        return error.replaceAll("[\\r\\n\\t]+", " ").replaceAll("\\s{2,}", " ").trim();
+    }
+
+    private record CommandResult(boolean succeeded, String error) { }
 
     private static boolean runWithInput(List<String> command, Path inputFile, Duration timeout)
             throws IOException, InterruptedException {

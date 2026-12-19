@@ -1,6 +1,18 @@
 name: resume-workspace
 
 services:
+  frontend:
+    image: node:22-alpine
+    working_dir: /workspace
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/workspace
+      - frontend_node_modules:/workspace/node_modules
+    depends_on:
+      - core-api
+
   core-api:
     build:
       context: .
@@ -23,6 +35,11 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/resume_dev
       DATABASE_USER: resume_dev
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only_change_me}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local-dev-client-id}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-local-dev-client-secret}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       GIT_REPOSITORIES_DIRECTORY: /data/repositories
       COMPILE_INPUT_DIRECTORY: /compile-data/input
       COMPILE_OUTPUT_DIRECTORY: /compile-data/output
@@ -146,3 +163,4 @@ volumes:
   grafana_data:
   compile_data:
   git_repositories:
+  frontend_node_modules:
