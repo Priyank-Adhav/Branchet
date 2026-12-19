@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import dev.resumegit.workspace.security.AppUserService;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,22 +37,29 @@ public class CompileRequestController {
     private final Path inputDirectory;
     private final Path outputDirectory;
     private final String requestTopic;
+    private final AppUserService users;
+    private final CompileJobOwnerStore owners;
 
     public CompileRequestController(
             KafkaTemplate<String, String> kafkaTemplate,
             CompileStatusStore statuses,
             @Value("${resume.compile.input-directory}") String inputDirectory,
             @Value("${resume.compile.output-directory}") String outputDirectory,
-            @Value("${resume.compile.request-topic}") String requestTopic) {
+            @Value("${resume.compile.request-topic}") String requestTopic,
+            AppUserService users,
+            CompileJobOwnerStore owners) {
         this.kafkaTemplate = kafkaTemplate;
         this.statuses = statuses;
         this.inputDirectory = Path.of(inputDirectory);
         this.outputDirectory = Path.of(outputDirectory);
         this.requestTopic = requestTopic;
+        this.users = users;
+        this.owners = owners;
     }
 
     @PostMapping
-    public ResponseEntity<CompileStatus> submit(@RequestBody CompileSubmission submission) {
+    public ResponseEntity<CompileStatus> submit(@RequestBody CompileSubmission submission,
+                                                @AuthenticationPrincipal OidcUser principal) {
         if (submission.source() == null || submission.source().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add LaTeX source before compiling.");
         }
@@ -60,16 +70,19 @@ public class CompileRequestController {
 
         CompilerEngine engine = submission.engine() == null ? CompilerEngine.PDFLATEX : submission.engine();
         UUID id = UUID.randomUUID();
+        UUID ownerId = users.requireGoogleUser(principal.getSubject()).id();
         Path sourceFile = inputDirectory.resolve(id.toString()).resolve("main.tex");
         try {
             Files.createDirectories(sourceFile.getParent());
             Files.write(sourceFile, source);
+            owners.create(id, ownerId);
             CompileStatus queued = statuses.createQueued(id);
             kafkaTemplate.send(requestTopic, id.toString(), CompileJobCodec.request(id, engine))
                     .get(5, TimeUnit.SECONDS);
             return ResponseEntity.accepted().body(queued);
         } catch (Exception e) {
             deleteSourceDirectory(sourceFile.getParent());
+            owners.delete(id);
             statuses.update(id, CompileState.FAILED, "The compile request could not be queued.");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "The compile service is temporarily unavailable.");
@@ -77,13 +90,18 @@ public class CompileRequestController {
     }
 
     @GetMapping("/{id}")
-    public CompileStatus status(@PathVariable UUID id) {
+    public CompileStatus status(@PathVariable UUID id, @AuthenticationPrincipal OidcUser principal) {
+        UUID ownerId = users.requireGoogleUser(principal.getSubject()).id();
+        owners.requireOwner(id, ownerId);
         return statuses.find(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compile job not found."));
     }
 
     @GetMapping("/{id}/pdf")
-    public ResponseEntity<FileSystemResource> pdf(@PathVariable UUID id) {
+    public ResponseEntity<FileSystemResource> pdf(@PathVariable UUID id,
+                                                   @AuthenticationPrincipal OidcUser principal) {
+        UUID ownerId = users.requireGoogleUser(principal.getSubject()).id();
+        owners.requireOwner(id, ownerId);
         CompileStatus status = statuses.find(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compile job not found."));
         if (status.state() != CompileState.SUCCEEDED) {

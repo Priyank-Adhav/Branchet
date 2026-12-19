@@ -1,37 +1,28 @@
 package dev.resumegit.workspace.compile;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CompileRequestControllerTest {
 
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CompileRequestController(
-            null, new CompileStatusStore(), "/tmp/test-input", "/tmp/test-output", "requests"))
-            .build();
+    private final CompileRequestController controller = new CompileRequestController(
+            null, new CompileStatusStore(), "/tmp/test-input", "/tmp/test-output", "requests", null, null);
 
     @Test
     void rejectsEmptySourceBeforeQueueing() throws Exception {
-        mockMvc.perform(post("/api/compiles")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"source":"  ","engine":"PDFLATEX"}
-                                """))
-                .andExpect(status().isBadRequest());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> controller.submit(new CompileSubmission("  ", CompilerEngine.PDFLATEX), null));
+        assertEquals(400, error.getStatusCode().value());
     }
 
     @Test
     void rejectsSourceLargerThanTheConfiguredLimit() throws Exception {
         String largeSource = "x".repeat(128 * 1024 + 1);
-        String body = "{\"source\":\"" + largeSource + "\",\"engine\":\"PDFLATEX\"}";
-
-        mockMvc.perform(post("/api/compiles")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isPayloadTooLarge());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> controller.submit(new CompileSubmission(largeSource, CompilerEngine.PDFLATEX), null));
+        assertEquals(413, error.getStatusCode().value());
     }
 }

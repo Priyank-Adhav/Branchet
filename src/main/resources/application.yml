@@ -1,5 +1,11 @@
 server:
   port: 8080
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
 
 management:
   metrics:
@@ -17,6 +23,14 @@ management:
       show-details: never
 
 spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:local-dev-client-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:local-dev-client-secret}
+            scope: openid,profile,email
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/resume_dev}
     username: ${DATABASE_USER:resume_dev}
@@ -34,6 +48,8 @@ spring:
       auto-offset-reset: earliest
 
 resume:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  frontend-origins: ${FRONTEND_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   versioning:
     repositories-directory: ${GIT_REPOSITORIES_DIRECTORY:./data/repositories}
   compile:

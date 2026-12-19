@@ -1,6 +1,6 @@
 # Resume Workspace
 
-A small Spring Boot skeleton for a Git-backed LaTeX resume editor. The local stack now includes an API that queues LaTeX compile jobs through Kafka and a separate worker that compiles each job in a fresh gVisor-backed container. Postgres remains available for the next slice; the API does not use it yet.
+A small React and Spring Boot prototype for a Git-backed LaTeX resume editor. It supports Google sign-in, private projects, saved versions, variants, version comparison, applying a saved change to another variant, and preview-first variant merges. Compile jobs go through Kafka to a separate worker that compiles each job in a fresh gVisor-backed container.
 
 Cloud deployment is intentionally deferred while hosting options are being considered.
 
@@ -30,7 +30,7 @@ docker run --rm --runtime=runsc hello-world
 
 Restarting Docker stops running containers. The download is verified against the checksum published beside the gVisor archive. See the [gVisor installation guide](https://gvisor.dev/docs/user_guide/install/) and [Docker integration guide](https://gvisor.dev/docs/user_guide/quick_start/docker/).
 
-Build the ARM-native TeX image (the base is Debian, with a deliberately selected LaTeX/XeLaTeX package set):
+Build the ARM-native TeX image (Debian's full TeX Live distribution is used for broad package coverage):
 
 ```sh
 cd /home/priyank/Downloads/Projects/Resume-Git
@@ -38,6 +38,21 @@ docker build -f infra/latex/Dockerfile -t resume-texlive-sandbox:local infra/lat
 ```
 
 ## Start the local stack
+
+The API uses Google OAuth for sign-in. Create a Google OAuth **Web application** client and add this authorized redirect URI:
+
+```text
+http://localhost:8080/login/oauth2/code/google
+```
+
+Put the client credentials in the ignored local `.env` file (never commit it):
+
+```dotenv
+GOOGLE_CLIENT_ID=your-client-id
+GOOGLE_CLIENT_SECRET=your-client-secret
+```
+
+The OAuth consent screen may need your Google account added as a test user while the app is in testing mode. For a public HTTPS deployment, set `SESSION_COOKIE_SECURE=true` and update `FRONTEND_URL` and `FRONTEND_ORIGINS` to the HTTPS site origin.
 
 ```sh
 docker compose up --build
@@ -55,13 +70,16 @@ You can check the runtime with `docker info --format '{{json .Runtimes}}'`; it s
 
 The first run downloads container images and Maven dependencies. Services bind to localhost only:
 
-- API: <http://localhost:8080/api/hello>
+- API health: <http://localhost:8080/actuator/health>
+- Editor: <http://localhost:5173>
 - Compile API: `POST /api/compiles`, `GET /api/compiles/{id}`, and `GET /api/compiles/{id}/pdf`
 - Health: <http://localhost:8080/actuator/health>
 - Prometheus metrics: <http://localhost:8080/actuator/prometheus>
 - Grafana: <http://localhost:3000> (user `admin`, password `local_dev_only_change_me`)
 - Prometheus UI: <http://localhost:9090>
 - Postgres: `localhost:5432` (database/user `resume_dev`, password `local_dev_only_change_me`)
+
+Project and compile APIs require a signed-in Google account. The API stores a stable Google subject ID and profile display fields, never the Google password or OAuth client secret. Project records and compile-job records are scoped to the signed-in account.
 - Kafka: `localhost:9094`
 
 Submit a small compile job from another terminal:
@@ -100,22 +118,25 @@ The suite covers ordinary compilation, attempted host-file reads/writes, shell e
 
 ```mermaid
 flowchart LR
-  Browser[Browser or curl] --> API[Spring Boot core API]
+  Browser[React browser app] -->|Google session and CSRF token| API[Spring Boot core API]
+  API --> DB[(Postgres users, projects, compile ownership)]
+  API --> Git[Per-project bare JGit repositories]
   API -->|job ID and engine only| K[Kafka KRaft]
   K --> Worker[Compile worker]
   Worker -->|fresh runsc container, no network| Tex[TeX Live sandbox]
   Worker -->|result event| K
   Worker -->|validated PDF| Volume[(Compile data volume)]
   API -->|PDF/status| Volume
-  API -. future connection .-> DB[(Postgres)]
   Prom[Prometheus] --> API
   Grafana[Grafana] --> Prom
 ```
 
-The API exposes a sample route, Actuator health and metrics, plus compile submit/status/PDF endpoints. Source text is staged in a shared local volume and is not placed in Kafka; the worker deletes it after processing. An interrupted job can leave source behind. Compile status is held in API memory, and generated PDFs remain in the volume until it is removed. There is no authentication, rate limiting, or retention policy, so the API binds to localhost and is for local development only. The provisioned Grafana dashboard shows API availability, request rate, and response-time percentiles once requests have been made.
+The user-facing version timeline follows each variant's own changes. A merge creates a two-parent Git commit, while the target timeline stays focused on its first-parent history. Comparing two saved versions returns a highlighted text diff. Applying a saved change previews the resulting target text, then creates a new version only after confirmation; overlapping edits are rejected without changing either variant. Merging variants previews non-overlapping changes and identifies overlapping line ranges for review; the user chooses which text to keep before a new merge version is saved. Both source and target heads are checked against the preview before saving. Restoring an earlier version remains the undo path. The compiler currently accepts a single `main.tex` file and supports pdfLaTeX and XeLaTeX with shell escape disabled.
+
+Source text is staged in a shared local volume and is not placed in Kafka; the worker deletes it after processing. An interrupted job can leave source behind. Compile status is held in API memory, and generated PDFs remain in the volume until it is removed. The API binds to localhost and remains for local development: it has no rate limits, quotas, account deletion flow, or public TLS configuration. The provisioned Grafana dashboard shows API availability, request rate, and response-time percentiles once requests have been made.
 
 ## Decisions and limits
 
-See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md) and [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md). This is not a production deployment: it has no authentication, TLS, external secrets management, durable job status, or per-user quotas.
+See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md) and [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md). This local setup uses OAuth credentials from `.env`; it does not yet have a production secrets manager, TLS termination, durable compile status, or per-user quotas.
 
 **Runtime risk:** mounting a rootful Docker socket into the worker gives a compromised worker root-equivalent control over the host. The compiler container is hardened with gVisor, but the current local Compose arrangement is not suitable for a public server. Before any public deployment, move the worker to a dedicated rootless runtime/host boundary and review it again.
