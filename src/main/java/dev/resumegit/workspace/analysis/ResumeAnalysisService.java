@@ -25,7 +25,8 @@ public class ResumeAnalysisService {
             throw new IllegalArgumentException("Resume source must contain up to 512 KiB of text.");
         if (jobDescription != null && jobDescription.length() > MAX_JOB_CHARS)
             throw new IllegalArgumentException("Job description must be 50,000 characters or less.");
-        String plain = source.replaceAll("(?s)%.*?$", " ").replaceAll("\\\\[A-Za-z@]+\\*?(\\[[^]]*])?", " ")
+        String plain = source.replace("\\%", " percent ").replaceAll("(?m)(?<!\\\\)%.*$", " ")
+                .replaceAll("\\\\[A-Za-z@]+\\*?(\\[[^]]*])?", " ")
                 .replaceAll("[{}$&\\\\]", " ").toLowerCase(Locale.ROOT);
         List<AnalysisReport.Check> checks = new ArrayList<>();
         add(checks, "document", "Document structure", source.contains("\\begin{document}") && source.contains("\\end{document}"), "A complete document environment was found.", "Add a document class and matching document start/end commands.");
@@ -36,7 +37,7 @@ public class ResumeAnalysisService {
         add(checks, "layout", "Reading-order risk", !layoutRisk, "No common multi-column, table, image, or header/footer layout commands were detected.", "Complex tables, columns, graphics, and headers/footers can be read out of order. Review the compiled PDF by selecting and copying its text; this source check cannot inspect the PDF parser output.");
         boolean bullets = Pattern.compile("(?m)^\\s*(\\\\item|[-*•])\\s*").matcher(source).find();
         add(checks, "bullets", "Scannable achievement statements", bullets, "Bullet-style statements were detected.", "Use concise bullet statements for experience and project accomplishments where appropriate.");
-        boolean evidence = Pattern.compile("\\b\\d+(?:\\.\\d+)?\\s*(%|x|k|m|users|requests|ms|seconds|hours|days)\\b", Pattern.CASE_INSENSITIVE).matcher(plain).find();
+        boolean evidence = Pattern.compile("\\b\\d+(?:\\.\\d+)?\\s*(%|percent|x|k|m|users|requests|ms|seconds|hours|days)\\b", Pattern.CASE_INSENSITIVE).matcher(plain).find();
         add(checks, "evidence", "Concrete results", evidence, "At least one quantified result appears in the text.", "Where accurate, describe outcomes with concrete numbers. Do not invent metrics.");
         AnalysisReport.Match match = jobDescription == null || jobDescription.isBlank()
                 ? new AnalysisReport.Match(0, 0, List.of(), List.of()) : match(plain, jobDescription);

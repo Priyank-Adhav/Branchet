@@ -190,19 +190,22 @@ class GitVersionStoreTest {
         UUID projectId = UUID.randomUUID();
         store.initialize(projectId, "main");
         Version base = store.save(projectId, new SaveVersionRequest(
-                "main", "merge-clean-base", "Starting point", "main.tex", "SUMMARY=base\nPROJECT=base\n"));
+                "main", "merge-clean-base", "Starting point", "main.tex",
+                "SUMMARY=base\nEXPERIENCE=base\nPROJECT=base\nEDUCATION=base\n"));
         store.createBranch(projectId, "backend", "main", base.id());
         Version source = store.save(projectId, new SaveVersionRequest(
-                "main", "merge-clean-source", "Improve summary", "main.tex", "SUMMARY=better\nPROJECT=base\n", base.id()));
+                "main", "merge-clean-source", "Improve summary", "main.tex",
+                "SUMMARY=better\nEXPERIENCE=base\nPROJECT=base\nEDUCATION=base\n", base.id()));
         Version target = store.save(projectId, new SaveVersionRequest(
-                "backend", "merge-clean-target", "Update project", "main.tex", "SUMMARY=base\nPROJECT=service\n", base.id()));
+                "backend", "merge-clean-target", "Update project", "main.tex",
+                "SUMMARY=base\nEXPERIENCE=base\nPROJECT=service\nEDUCATION=base\n", base.id()));
 
         MergePreview preview = store.previewMerge(projectId, "main", "backend");
 
         assertEquals(true, preview.canMerge(), preview.explanation());
         assertEquals(source.id(), preview.sourceHead());
         assertEquals(target.id(), preview.targetHead());
-        assertEquals("SUMMARY=better\nPROJECT=service\n",
+        assertEquals("SUMMARY=better\nEXPERIENCE=base\nPROJECT=service\nEDUCATION=base\n",
                 preview.segments().stream().map(MergeSegment::content).reduce("", String::concat));
         MergeVariantsRequest request = new MergeVariantsRequest("main", "backend", "merge-clean-request",
                 source.id(), target.id(), "Merged backend changes", "client text is ignored for a clean merge");
@@ -211,7 +214,7 @@ class GitVersionStoreTest {
         Version retried = store.mergeVariants(projectId, request);
 
         assertEquals(merged.id(), retried.id());
-        assertEquals("SUMMARY=better\nPROJECT=service\n", merged.content());
+        assertEquals("SUMMARY=better\nEXPERIENCE=base\nPROJECT=service\nEDUCATION=base\n", merged.content());
         assertEquals(merged.id(), store.head(projectId, "backend"));
         assertEquals(source.id(), store.head(projectId, "main"));
         assertEquals(false, store.history(projectId, "backend").stream().anyMatch(v -> v.id().equals(source.id())));
@@ -237,9 +240,9 @@ class GitVersionStoreTest {
 
         assertEquals(true, preview.canMerge(), preview.explanation());
         MergeSegment conflict = preview.segments().stream().filter(MergeSegment::conflict).findFirst().orElseThrow();
-        assertEquals("SUMMARY=base\n", conflict.baseContent());
-        assertEquals("SUMMARY=target\n", conflict.targetContent());
-        assertEquals("SUMMARY=source\n", conflict.sourceContent());
+        assertEquals("SUMMARY=base\nPROJECT=base\n", conflict.baseContent());
+        assertEquals("SUMMARY=target\nPROJECT=service\n", conflict.targetContent());
+        assertEquals("SUMMARY=source\nPROJECT=base\n", conflict.sourceContent());
         Version merged = store.mergeVariants(projectId, new MergeVariantsRequest(
                 "main", "backend", "merge-conflict-request", source.id(), target.id(),
                 "Resolved summary wording", "SUMMARY=target\nPROJECT=service\n"));
