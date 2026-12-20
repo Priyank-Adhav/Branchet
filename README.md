@@ -101,7 +101,7 @@ set -e VARIANT
 
 ## BYOK AI tailoring
 
-The editor can ask OpenAI, Gemini, Anthropic, OpenRouter, Groq, DeepSeek, Mistral, Together AI, Fireworks AI, Cerebras, or xAI to propose a resume tailored to a pasted job description. Choose a provider and enter a model ID accepted by that provider. Provider endpoints are fixed in the server; arbitrary URLs are not accepted.
+The editor can ask OpenAI, Gemini, Anthropic, OpenRouter, Groq, DeepSeek, Mistral, Together AI, Fireworks AI, Cerebras, or xAI to propose a resume tailored to a pasted job description. For providers with a model-list API, choose **Load models** to populate the picker using the supplied key. Cerebras currently uses manual model ID entry. Manual entry remains available if a catalog is unavailable or does not list a model you need. Provider endpoints are fixed in the server; arbitrary URLs are not accepted.
 
 The API key is held in browser memory, sent to the app in the request body, and forwarded to the provider in an authorization header. It is not written to the database, Git, browser storage, logs, or metrics. The resume and job description are sent to the selected provider, so review that provider's data-handling terms before using real personal data. The app does not guarantee that an AI proposal is accurate: it instructs the model to preserve facts, but the user must review the diff. The local app uses localhost; any remote deployment must use HTTPS before users enter keys or resumes.
 

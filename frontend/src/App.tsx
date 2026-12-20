@@ -49,6 +49,8 @@ type MergePreview = {
 type MergeChoice = 'base' | 'target' | 'source'
 type AnalysisReport = { readiness: { id: string; title: string; status: string; explanation: string }[]; jobMatch: { matchedTerms: number; totalTerms: number; matched: string[]; missing: string[] } }
 type AiProposal = { provider: string; model: string; sourceVariant: string; sourceHead: string; content: string; diff: string }
+type AiModelOption = { id: string; displayName: string }
+type AiModelCatalog = { provider: string; available: boolean; models: AiModelOption[] }
 const aiProviders = [
   ['OPENAI', 'OpenAI'], ['GEMINI', 'Gemini'], ['ANTHROPIC', 'Anthropic'], ['OPENROUTER', 'OpenRouter'],
   ['GROQ', 'Groq'], ['DEEPSEEK', 'DeepSeek'], ['MISTRAL', 'Mistral'], ['TOGETHER', 'Together AI'],
@@ -114,6 +116,10 @@ export default function App() {
   const [aiProvider, setAiProvider] = useState('OPENAI')
   const [aiModel, setAiModel] = useState('')
   const [aiApiKey, setAiApiKey] = useState('')
+  const [aiModels, setAiModels] = useState<AiModelOption[]>([])
+  const [aiCatalogAvailable, setAiCatalogAvailable] = useState<boolean | null>(null)
+  const [aiManualModel, setAiManualModel] = useState(false)
+  const [aiModelsLoading, setAiModelsLoading] = useState(false)
   const [aiProposal, setAiProposal] = useState<AiProposal | null>(null)
   const [aiVariantName, setAiVariantName] = useState('ai-tailored')
   const shareToken = new URLSearchParams(window.location.search).get('share')
@@ -296,6 +302,10 @@ export default function App() {
       setProject(null)
       setProjects([])
       setAiApiKey('')
+      setAiModels([])
+      setAiCatalogAvailable(null)
+      setAiManualModel(false)
+      setAiModel('')
       setAiProposal(null)
     })
   }
@@ -474,6 +484,27 @@ export default function App() {
     })
   }
 
+  async function loadAiModels() {
+    if (!aiApiKey.trim()) return
+    setAiModelsLoading(true)
+    setError('')
+    try {
+      const catalog = await api<AiModelCatalog>('/api/ai/models', {
+        method: 'POST', body: JSON.stringify({ provider: aiProvider, apiKey: aiApiKey }),
+      })
+      setAiModels(catalog.models)
+      setAiCatalogAvailable(catalog.available)
+      setAiManualModel(catalog.models.length === 0)
+      if (catalog.models.length && !catalog.models.some(model => model.id === aiModel)) setAiModel(catalog.models[0].id)
+    } catch (e) {
+      setAiModels([])
+      setAiCatalogAvailable(null)
+      setError(e instanceof Error ? e.message : 'Could not load models from this provider.')
+    } finally {
+      setAiModelsLoading(false)
+    }
+  }
+
   async function saveAiProposal() {
     if (!project || !aiProposal || !aiVariantName.trim()) return
     const name = aiVariantName.trim()
@@ -611,14 +642,21 @@ export default function App() {
         <div className="history-title"><div><span className="eyebrow">BRING YOUR OWN KEY</span><h2>Tailor a variant with AI</h2></div></div>
         <p className="analysis-disclaimer">Your resume and job description are sent to the selected AI provider for this request. Resume Workspace does not save your key. Review the generated diff carefully; the AI can make mistakes or suggest unsupported claims. Only enter a key on localhost or an HTTPS deployment.</p>
         <div className="ai-controls">
-          <label className="dialog-field">Provider<select value={aiProvider} onChange={event => { setAiProvider(event.target.value); setAiApiKey(''); setAiProposal(null) }}>
+          <label className="dialog-field">Provider<select value={aiProvider} onChange={event => { setAiProvider(event.target.value); setAiApiKey(''); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel(''); setAiProposal(null) }}>
             {aiProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
           </select></label>
-          <label className="dialog-field">Model<input value={aiModel} onChange={event => { setAiModel(event.target.value); setAiProposal(null) }} maxLength={160} placeholder="Model ID from the provider" /></label>
-          <label className="dialog-field">API key<input type="password" autoComplete="off" value={aiApiKey} onChange={event => setAiApiKey(event.target.value)} maxLength={512} placeholder="Used for this session only" /></label>
+          <label className="dialog-field">API key<input type="password" autoComplete="off" value={aiApiKey} onChange={event => { setAiApiKey(event.target.value); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel(''); setAiProposal(null) }} maxLength={512} placeholder="Used for this session only" /></label>
+          <div className="dialog-field ai-model-picker"><span>Model</span><div className="ai-model-row">
+            {aiModels.length > 0 && !aiManualModel ? <select aria-label="Model" value={aiModel} onChange={event => { if (event.target.value === '__manual__') setAiManualModel(true); else setAiModel(event.target.value); setAiProposal(null) }}>
+              {aiModels.map(model => <option key={model.id} value={model.id}>{model.displayName} · {model.id}</option>)}
+              <option value="__manual__">Enter a model ID manually…</option>
+            </select> : <input aria-label="Model ID" value={aiModel} onChange={event => { setAiModel(event.target.value); setAiProposal(null) }} maxLength={160} placeholder="Load models or enter a model ID" />}
+            {aiManualModel && aiModels.length > 0 && <button className="text-button" type="button" onClick={() => setAiManualModel(false)}>Choose from list</button>}
+            <button className="button" type="button" disabled={aiModelsLoading || !aiApiKey.trim()} onClick={loadAiModels}>{aiModelsLoading ? 'Loading…' : 'Load models'}</button>
+          </div><small>{aiCatalogAvailable === false ? 'This provider has no model list API here. Enter its model ID manually.' : aiModels.length ? 'Choose a model from the provider or enter an ID manually.' : 'Model IDs vary by provider. Loading the list is optional; manual entry still works.'}</small></div>
         </div>
         <label className="analysis-job">Job description<textarea value={jobDescription} maxLength={50000} onChange={event => { setJobDescription(event.target.value); setAiProposal(null) }} placeholder="Paste the role description. It is sent to the provider only when you request a proposal." /></label>
-        <div className="ai-actions"><button className="button" type="button" onClick={() => { setAiApiKey(''); setAiProposal(null) }}>Forget key and proposal</button>
+        <div className="ai-actions"><button className="button" type="button" onClick={() => { setAiApiKey(''); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel(''); setAiProposal(null) }}>Forget key and proposal</button>
           <button className="button primary" disabled={busy || !aiApiKey.trim() || !aiModel.trim() || !jobDescription.trim() || !head} onClick={generateAiProposal}>Generate proposal</button></div>
         {aiProposal && <div className="ai-proposal" aria-live="polite">
           <h3>Review proposal from {aiProviders.find(([id]) => id === aiProposal.provider)?.[1]} · {aiProposal.model}</h3>

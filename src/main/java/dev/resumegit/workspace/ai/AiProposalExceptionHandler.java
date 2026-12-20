@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.context.annotation.Profile;
 
-@RestControllerAdvice(assignableTypes = AiProposalController.class)
+@RestControllerAdvice(assignableTypes = {AiProposalController.class, AiModelController.class})
 @Profile("api")
 public class AiProposalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)

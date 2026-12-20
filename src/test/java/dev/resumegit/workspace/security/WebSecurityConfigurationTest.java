@@ -51,6 +51,8 @@ class WebSecurityConfigurationTest {
     void aiProposalEndpointRequiresAuthentication() throws Exception {
         mockMvc.perform(post("/api/projects/" + java.util.UUID.randomUUID() + "/ai/proposals").with(csrf()))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/ai/models").with(csrf()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
