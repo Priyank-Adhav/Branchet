@@ -48,6 +48,12 @@ class WebSecurityConfigurationTest {
     }
 
     @Test
+    void aiProposalEndpointRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/projects/" + java.util.UUID.randomUUID() + "/ai/proposals").with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void csrfEndpointProvidesTheHeaderNameAndTokenNeededByTheFrontend() throws Exception {
         mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())

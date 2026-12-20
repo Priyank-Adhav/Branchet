@@ -48,6 +48,12 @@ type MergePreview = {
 }
 type MergeChoice = 'base' | 'target' | 'source'
 type AnalysisReport = { readiness: { id: string; title: string; status: string; explanation: string }[]; jobMatch: { matchedTerms: number; totalTerms: number; matched: string[]; missing: string[] } }
+type AiProposal = { provider: string; model: string; sourceVariant: string; sourceHead: string; content: string; diff: string }
+const aiProviders = [
+  ['OPENAI', 'OpenAI'], ['GEMINI', 'Gemini'], ['ANTHROPIC', 'Anthropic'], ['OPENROUTER', 'OpenRouter'],
+  ['GROQ', 'Groq'], ['DEEPSEEK', 'DeepSeek'], ['MISTRAL', 'Mistral'], ['TOGETHER', 'Together AI'],
+  ['FIREWORKS', 'Fireworks AI'], ['CEREBRAS', 'Cerebras'], ['XAI', 'xAI'],
+]
 
 const csrfState: CsrfResponse = { token: '', headerName: 'X-CSRF-TOKEN' }
 
@@ -105,6 +111,11 @@ export default function App() {
   const [versionMessage, setVersionMessage] = useState('Updated resume')
   const [jobDescription, setJobDescription] = useState('')
   const [analysis, setAnalysis] = useState<AnalysisReport | null>(null)
+  const [aiProvider, setAiProvider] = useState('OPENAI')
+  const [aiModel, setAiModel] = useState('')
+  const [aiApiKey, setAiApiKey] = useState('')
+  const [aiProposal, setAiProposal] = useState<AiProposal | null>(null)
+  const [aiVariantName, setAiVariantName] = useState('ai-tailored')
   const shareToken = new URLSearchParams(window.location.search).get('share')
   const [shareLinks, setShareLinks] = useState<ShareLink[]>([])
   const [shareDialog, setShareDialog] = useState(false)
@@ -164,6 +175,7 @@ export default function App() {
     loadSession()
   }, [])
   useEffect(() => { if (project) refreshProject(project, variant).catch(e => setError(e.message)) }, [project?.id, variant])
+  useEffect(() => { setAiProposal(null) }, [project?.id, variant])
   useEffect(() => {
     if (!project || shareToken) return
     api<ShareLink[]>(`/api/projects/${project.id}/shares`).then(setShareLinks).catch(e => setError(e.message))
@@ -283,6 +295,8 @@ export default function App() {
       setUser(null)
       setProject(null)
       setProjects([])
+      setAiApiKey('')
+      setAiProposal(null)
     })
   }
 
@@ -444,6 +458,44 @@ export default function App() {
     })
   }
 
+  async function generateAiProposal() {
+    if (!project || !head) {
+      setError('Save this variant once before requesting an AI proposal.')
+      return
+    }
+    await action(async () => {
+      const proposal = await api<AiProposal>(`/api/projects/${project.id}/ai/proposals`, {
+        method: 'POST',
+        body: JSON.stringify({ provider: aiProvider, model: aiModel, apiKey: aiApiKey,
+          sourceVariant: variant, expectedHead: head, source, jobDescription }),
+      })
+      setAiProposal(proposal)
+      setAiVariantName(`${variant}-ai-tailored`.slice(0, 64))
+    })
+  }
+
+  async function saveAiProposal() {
+    if (!project || !aiProposal || !aiVariantName.trim()) return
+    const name = aiVariantName.trim()
+    if (variants.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+      setError('A variant with that name already exists. Choose another name.')
+      return
+    }
+    await action(async () => {
+      const created = await api<Variant>(`/api/projects/${project.id}/variants`, { method: 'POST', body: JSON.stringify({
+        name, fromVariant: aiProposal.sourceVariant, expectedHead: aiProposal.sourceHead,
+      }) })
+      await api<Version>(`/api/projects/${project.id}/versions`, { method: 'POST', body: JSON.stringify({
+        branch: name, idempotencyKey: crypto.randomUUID(), message: `AI proposal for ${aiProposal.model}`.slice(0, 200),
+        fileName: 'main.tex', content: aiProposal.content, expectedHead: created.head,
+      }) })
+      await refreshProject(project, name)
+      setVariant(name)
+      setAiProposal(null)
+      setAiApiKey('')
+    })
+  }
+
   async function createShare(version: Version) {
     if (!project) return
     await action(async () => {
@@ -507,7 +559,7 @@ export default function App() {
       <section className="editor-grid">
         <div className="editor-panel panel">
           <div className="panel-head"><div><span className="file-icon">▤</span><strong>main.tex</strong><span className="file-badge">LaTeX</span></div><span className="panel-subtle">{source.length.toLocaleString()} characters</span></div>
-          <CodeMirror value={source} height="580px" theme={oneDark} onChange={setSource} basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true }} />
+          <CodeMirror value={source} height="580px" theme={oneDark} onChange={value => { setSource(value); setAiProposal(null) }} basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true }} />
           <div className="save-row"><input aria-label="Version message" value={versionMessage} onChange={e => setVersionMessage(e.target.value)} /><button onClick={saveVersion} disabled={busy}>Save version</button></div>
         </div>
         <div className="preview-panel panel">
@@ -555,10 +607,30 @@ export default function App() {
         {shareLinks.map(link => <div className="share-row" key={link.id}><span><strong>{versions.find(v => v.id === link.versionId)?.message ?? 'Saved version'}</strong><small>Expires {new Date(link.expiresAt).toLocaleString()} · {link.viewCount} views</small></span><button className="text-button" disabled={busy} onClick={() => revokeShare(link.id)}>Revoke link</button></div>)}
         <p className="analysis-disclaimer">Views count valid link opens, including repeat visits and automated previews. They are not unique visitors.</p>
       </section>}
+      <section className="history-panel panel ai-panel">
+        <div className="history-title"><div><span className="eyebrow">BRING YOUR OWN KEY</span><h2>Tailor a variant with AI</h2></div></div>
+        <p className="analysis-disclaimer">Your resume and job description are sent to the selected AI provider for this request. Resume Workspace does not save your key. Review the generated diff carefully; the AI can make mistakes or suggest unsupported claims. Only enter a key on localhost or an HTTPS deployment.</p>
+        <div className="ai-controls">
+          <label className="dialog-field">Provider<select value={aiProvider} onChange={event => { setAiProvider(event.target.value); setAiApiKey(''); setAiProposal(null) }}>
+            {aiProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+          </select></label>
+          <label className="dialog-field">Model<input value={aiModel} onChange={event => { setAiModel(event.target.value); setAiProposal(null) }} maxLength={160} placeholder="Model ID from the provider" /></label>
+          <label className="dialog-field">API key<input type="password" autoComplete="off" value={aiApiKey} onChange={event => setAiApiKey(event.target.value)} maxLength={512} placeholder="Used for this session only" /></label>
+        </div>
+        <label className="analysis-job">Job description<textarea value={jobDescription} maxLength={50000} onChange={event => { setJobDescription(event.target.value); setAiProposal(null) }} placeholder="Paste the role description. It is sent to the provider only when you request a proposal." /></label>
+        <div className="ai-actions"><button className="button" type="button" onClick={() => { setAiApiKey(''); setAiProposal(null) }}>Forget key and proposal</button>
+          <button className="button primary" disabled={busy || !aiApiKey.trim() || !aiModel.trim() || !jobDescription.trim() || !head} onClick={generateAiProposal}>Generate proposal</button></div>
+        {aiProposal && <div className="ai-proposal" aria-live="polite">
+          <h3>Review proposal from {aiProviders.find(([id]) => id === aiProposal.provider)?.[1]} · {aiProposal.model}</h3>
+          <p>Nothing has been saved yet. The current variant stays unchanged. Review the text changes, then create a separate variant if you want to keep them.</p>
+          {aiProposal.diff.trim() ? <pre className="ai-diff">{aiProposal.diff.split('\n').map((line, index) => <span key={index} className={line.startsWith('+') ? 'diff-added' : line.startsWith('-') ? 'diff-removed' : line.startsWith('@@') ? 'diff-hunk' : ''}>{line || ' '}{'\n'}</span>)}</pre> : <p>No text changes were proposed.</p>}
+          <div className="ai-controls"><label className="dialog-field">Save as a new variant<input value={aiVariantName} maxLength={64} onChange={event => setAiVariantName(event.target.value)} /></label></div>
+          <button className="button primary" disabled={busy || !aiVariantName.trim() || !aiProposal.diff.trim()} onClick={saveAiProposal}>Create variant and save proposal</button>
+        </div>}
+      </section>
       <section className="analysis-panel panel">
         <div className="history-title"><div><span className="eyebrow">READ-ONLY CHECKS</span><h2>ATS readiness (approximate)</h2></div><button className="button" disabled={busy} onClick={analyzeResume}>Analyze current draft</button></div>
         <p className="analysis-disclaimer">These checks flag common readability and parsing concerns. They do not predict a specific employer’s ATS result or rank your application.</p>
-        <label className="analysis-job">Optional job description<textarea value={jobDescription} maxLength={50000} onChange={event => setJobDescription(event.target.value)} placeholder="Paste a job description to compare relevant terms. It is analyzed for this request and not saved." /></label>
         {analysis && <div className="analysis-results">
           <div className="readiness-list">{analysis.readiness.map(check => <article className="readiness-item" key={check.id}><span className={check.status === 'CHECKED' ? 'analysis-status checked' : 'analysis-status review'}>{check.status === 'CHECKED' ? '✓' : '!'}</span><div><strong>{check.title}</strong><p>{check.explanation}</p></div></article>)}</div>
           {analysis.jobMatch.totalTerms > 0 && <div className="job-match"><h3>Job description term coverage</h3><p>{analysis.jobMatch.matchedTerms} of {analysis.jobMatch.totalTerms} selected terms appear in this draft. This is a text comparison, not a suitability score.</p>

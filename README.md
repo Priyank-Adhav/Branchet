@@ -1,6 +1,6 @@
 # Resume Workspace
 
-A small React and Spring Boot prototype for a Git-backed LaTeX resume editor. It supports Google sign-in, private projects, saved versions, variants, version comparison, applying a saved change to another variant, and preview-first variant merges. Compile jobs go through Kafka to a separate worker that compiles each job in a fresh gVisor-backed container.
+A small React and Spring Boot prototype for a Git-backed LaTeX resume editor. It supports Google sign-in, private projects, saved versions, variants, version comparison, applying a saved change to another variant, preview-first variant merges, approximate ATS checks, job-description matching, and review-only AI tailoring with a user-provided provider key. Compile jobs go through Kafka to a separate worker that compiles each job in a fresh gVisor-backed container.
 
 Cloud deployment is intentionally deferred while hosting options are being considered.
 
@@ -99,6 +99,14 @@ set -e PROJECT_ID
 set -e VARIANT
 ```
 
+## BYOK AI tailoring
+
+The editor can ask OpenAI, Gemini, Anthropic, OpenRouter, Groq, DeepSeek, Mistral, Together AI, Fireworks AI, Cerebras, or xAI to propose a resume tailored to a pasted job description. Choose a provider and enter a model ID accepted by that provider. Provider endpoints are fixed in the server; arbitrary URLs are not accepted.
+
+The API key is held in browser memory, sent to the app in the request body, and forwarded to the provider in an authorization header. It is not written to the database, Git, browser storage, logs, or metrics. The resume and job description are sent to the selected provider, so review that provider's data-handling terms before using real personal data. The app does not guarantee that an AI proposal is accurate: it instructs the model to preserve facts, but the user must review the diff. The local app uses localhost; any remote deployment must use HTTPS before users enter keys or resumes.
+
+Generating a proposal does not save or change a variant. After reviewing the diff, choose a new variant name to create a separate variant and save the proposal there. The source variant remains unchanged. Provider-specific model names, availability, request limits, and compatible features are controlled by each provider and may change.
+
 The script reports request latency/failures and compile completion. Grafana shows compile queue depth, active compiles, queue wait and execution percentiles, version-save HTTP latency, and version conflicts. The worker uses two consumers and the API provisions two request-topic partitions, configurable through `COMPILE_WORKER_CONCURRENCY`. Run once as a baseline, make a targeted change only after identifying a bottleneck, then run the same workload again. Do not compare runs with different hardware, resume sizes, service counts, or load parameters.
 
 Submit a small compile job from another terminal:
@@ -156,6 +164,6 @@ Source text is staged in a shared local volume and is not placed in Kafka; the w
 
 ## Decisions and limits
 
-See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md) and [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md). This local setup uses OAuth credentials from `.env`; it does not yet have a production secrets manager, TLS termination, durable compile status, account deletion flow, or a PDF retention policy. Quota values can be adjusted with `COMPILE_MAX_PER_USER_PER_HOUR`, `MAX_PROJECTS_PER_USER`, `MAX_VARIANTS_PER_PROJECT`, and `MAX_VERSIONS_PER_PROJECT`.
+See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md), [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md), and [the BYOK AI decision](docs/decisions/0003-byok-ai-proposals.md). This local setup uses OAuth credentials from `.env`; it does not yet have a production secrets manager, TLS termination, durable compile status, account deletion flow, or a PDF retention policy. Quota values can be adjusted with `COMPILE_MAX_PER_USER_PER_HOUR`, `MAX_PROJECTS_PER_USER`, `MAX_VARIANTS_PER_PROJECT`, and `MAX_VERSIONS_PER_PROJECT`.
 
 **Runtime risk:** mounting a rootful Docker socket into the worker gives a compromised worker root-equivalent control over the host. The compiler container is hardened with gVisor, but the current local Compose arrangement is not suitable for a public server. Before any public deployment, move the worker to a dedicated rootless runtime/host boundary and review it again.
