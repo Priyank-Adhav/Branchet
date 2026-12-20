@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import dev.resumegit.workspace.versioning.VersionConflictException;
 
 @RestControllerAdvice(assignableTypes = AiChatController.class)
 public class AiChatExceptionHandler {
@@ -15,6 +16,11 @@ public class AiChatExceptionHandler {
     @ExceptionHandler(AiConversationNotFoundException.class)
     public ProblemDetail notFound(AiConversationNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(VersionConflictException.class)
+    public ProblemDetail conflict(VersionConflictException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler(AiProviderException.class)

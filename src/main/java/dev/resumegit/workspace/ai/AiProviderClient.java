@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.ArrayList;
 
 public class AiProviderClient implements AiTextGenerator {
     private static final String ANTHROPIC_VERSION = "2023-06-01";

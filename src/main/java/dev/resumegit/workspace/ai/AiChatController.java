@@ -68,9 +68,26 @@ public class AiChatController {
     }
 
     @PostMapping("/chats/{conversationId}/turns")
-    public List<AiChatMessage> sendTurn(@PathVariable UUID conversationId, @RequestBody AiChatTurnRequest request,
+    public AiChatTurnResponse sendTurn(@PathVariable UUID conversationId, @RequestBody AiChatTurnRequest request,
                                         @AuthenticationPrincipal OidcUser user) {
         return chats.sendTurn(user.getSubject(), conversationId, request);
+    }
+
+    @GetMapping("/chats/{conversationId}/pending-actions")
+    public List<AiPendingVariantAction> pendingActions(@PathVariable UUID conversationId,
+                                                       @AuthenticationPrincipal OidcUser user) {
+        return chats.pendingActions(user.getSubject(), conversationId);
+    }
+
+    @PostMapping("/pending-actions/{actionId}/confirm")
+    public AiPendingVariantAction confirmAction(@PathVariable UUID actionId, @AuthenticationPrincipal OidcUser user) {
+        return chats.confirmAction(user.getSubject(), actionId);
+    }
+
+    @DeleteMapping("/pending-actions/{actionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelAction(@PathVariable UUID actionId, @AuthenticationPrincipal OidcUser user) {
+        chats.cancelAction(user.getSubject(), actionId);
     }
 
     public record CreateChatRequest(String title) { }

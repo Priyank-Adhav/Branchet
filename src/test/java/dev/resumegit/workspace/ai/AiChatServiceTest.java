@@ -3,6 +3,9 @@ package dev.resumegit.workspace.ai;
 import dev.resumegit.workspace.career.CareerLibraryService;
 import dev.resumegit.workspace.security.AppUser;
 import dev.resumegit.workspace.security.AppUserService;
+import dev.resumegit.workspace.versioning.GitVersionStore;
+import dev.resumegit.workspace.versioning.ProjectService;
+import dev.resumegit.workspace.versioning.VersionConflictException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,6 +34,8 @@ class AiChatServiceTest {
     private AppUserService users;
     private AiTextGenerator generator;
     private AiChatTurnWriter writer;
+    private ProjectService projects;
+    private GitVersionStore versions;
     private AiChatService service;
 
     @BeforeEach
@@ -39,8 +44,11 @@ class AiChatServiceTest {
         users = mock(AppUserService.class);
         generator = mock(AiTextGenerator.class);
         writer = mock(AiChatTurnWriter.class);
+        projects = mock(ProjectService.class);
+        versions = mock(GitVersionStore.class);
         when(users.requireGoogleUser(SUBJECT)).thenReturn(new AppUser(OWNER_ID, SUBJECT, "person@example.test", "Person"));
-        service = new AiChatService(jdbc, users, generator, mock(CareerLibraryService.class), writer);
+        service = new AiChatService(jdbc, users, generator, mock(CareerLibraryService.class), writer,
+                projects, versions, mock(AiToolProtocol.class));
     }
 
     @Test
@@ -48,7 +56,7 @@ class AiChatServiceTest {
         UUID chatId = UUID.randomUUID();
         doReturn(List.of(true)).when(jdbc).query(anyString(), any(RowMapper.class), eq(chatId), eq(OWNER_ID));
         AiChatTurnRequest request = new AiChatTurnRequest("OPENAI", "model", "temporary-key", " ",
-                false, null, List.of());
+                false, null, List.of(), null);
 
         assertThrows(IllegalArgumentException.class, () -> service.sendTurn(SUBJECT, chatId, request));
 
@@ -76,7 +84,7 @@ class AiChatServiceTest {
     @Test
     void turnRequestToStringRedactsKeysMessagesAndResumeContent() {
         AiChatTurnRequest request = new AiChatTurnRequest("OPENAI", "model", "secret-key", "private question",
-                true, "private resume", List.of());
+                true, "private resume", List.of(), null);
 
         String rendered = request.toString();
 
@@ -85,4 +93,32 @@ class AiChatServiceTest {
         assertFalse(rendered.contains("private question"));
         assertFalse(rendered.contains("private resume"));
     }
+
+    @Test
+    void confirmationRejectsAProposalWhenTheSourceVariantHeadChanged() {
+        UUID actionId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        AiPendingVariantAction pending = new AiPendingVariantAction(actionId, projectId, "main", "expected-head",
+                "backend", "AI proposal", "\\documentclass{article}", "", "PENDING", java.time.Instant.now());
+        doReturn(List.of(pending)).when(jdbc).query(anyString(), any(RowMapper.class), eq(actionId), eq(OWNER_ID));
+        when(versions.head(projectId, "main")).thenReturn("new-head");
+        when(projects.get(projectId, SUBJECT)).thenReturn(new dev.resumegit.workspace.versioning.Project(
+                projectId, "project", "main", java.time.Instant.now()));
+
+        assertThrows(VersionConflictException.class, () -> service.confirmAction(SUBJECT, actionId));
+
+        verify(jdbc).update(anyString(), eq(actionId), eq(OWNER_ID));
+        verifyNoInteractions(generator, writer);
+    }
+
+    @Test
+    void confirmationLoadsOnlyActionsOwnedByTheSignedInUser() {
+        UUID actionId = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(actionId), eq(OWNER_ID))).thenReturn(List.of());
+
+        assertThrows(AiConversationNotFoundException.class, () -> service.confirmAction(SUBJECT, actionId));
+
+        verifyNoInteractions(generator, writer);
+    }
+
 }

@@ -81,6 +81,8 @@ class WebSecurityConfigurationTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/ai/instructions"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/ai/pending-actions/" + java.util.UUID.randomUUID() + "/confirm").with(csrf()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

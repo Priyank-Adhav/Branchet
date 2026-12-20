@@ -54,6 +54,8 @@ type AiModelCatalog = { provider: string; available: boolean; models: AiModelOpt
 type CareerEntry = { id: string; category: string; title: string; content: string; createdAt: string; updatedAt: string }
 type AiConversation = { id: string; title: string; createdAt: string; updatedAt: string }
 type AiChatMessage = { id: string; role: 'user' | 'assistant'; content: string; provider: string | null; model: string | null; createdAt: string }
+type AiPendingVariantAction = { id: string; projectId: string; sourceVariant: string; sourceHead: string; targetVariant: string; versionMessage: string; content: string; diff: string; status: string; createdAt: string }
+type AiChatTurnResponse = { messages: AiChatMessage[]; pendingActions: AiPendingVariantAction[]; toolActivity: string[] }
 const aiProviders = [
   ['OPENAI', 'OpenAI'], ['GEMINI', 'Gemini'], ['ANTHROPIC', 'Anthropic'], ['OPENROUTER', 'OpenRouter'],
   ['GROQ', 'Groq'], ['DEEPSEEK', 'DeepSeek'], ['MISTRAL', 'Mistral'], ['TOGETHER', 'Together AI'],
@@ -133,6 +135,8 @@ export default function App() {
   const [aiChats, setAiChats] = useState<AiConversation[]>([])
   const [activeAiChat, setActiveAiChat] = useState('')
   const [aiChatMessages, setAiChatMessages] = useState<AiChatMessage[]>([])
+  const [aiPendingActions, setAiPendingActions] = useState<AiPendingVariantAction[]>([])
+  const [aiToolActivity, setAiToolActivity] = useState<string[]>([])
   const [aiChatText, setAiChatText] = useState('')
   const [aiChatTitle, setAiChatTitle] = useState('')
   const [aiChatLoading, setAiChatLoading] = useState(false)
@@ -210,10 +214,18 @@ export default function App() {
   }, [])
   useEffect(() => { if (project) refreshProject(project, variant).catch(e => setError(e.message)) }, [project?.id, variant])
   useEffect(() => {
-    if (!activeAiChat) { setAiChatMessages([]); setAiChatTitle(''); return }
+    if (!activeAiChat) { setAiChatMessages([]); setAiToolActivity([]); setAiChatTitle(''); return }
     let current = true
     api<AiChatMessage[]>(`/api/ai/chats/${activeAiChat}/messages`).then(messages => {
       if (current) setAiChatMessages(messages)
+    }).catch(e => { if (current) setError(e.message) })
+    return () => { current = false }
+  }, [activeAiChat])
+  useEffect(() => {
+    if (!activeAiChat) { setAiPendingActions([]); return }
+    let current = true
+    api<AiPendingVariantAction[]>(`/api/ai/chats/${activeAiChat}/pending-actions`).then(actions => {
+      if (current) setAiPendingActions(actions)
     }).catch(e => { if (current) setError(e.message) })
     return () => { current = false }
   }, [activeAiChat])
@@ -349,6 +361,8 @@ export default function App() {
       setAiChats([])
       setActiveAiChat('')
       setAiChatMessages([])
+      setAiToolActivity([])
+      setAiPendingActions([])
       setAiChatText('')
       setAiInstructions('')
       setAiInstructionsSaved('')
@@ -437,14 +451,17 @@ export default function App() {
     setAiChatLoading(true)
     setError('')
     try {
-      const messages = await api<AiChatMessage[]>(`/api/ai/chats/${activeAiChat}/turns`, {
+      const response = await api<AiChatTurnResponse>(`/api/ai/chats/${activeAiChat}/turns`, {
         method: 'POST', body: JSON.stringify({
           provider: aiProvider, model: aiModel, apiKey: aiApiKey, message: aiChatText,
           includeResume: chatIncludeResume, resumeContent: chatIncludeResume ? source : null,
           careerEntryIds: chatCareerIds,
+          projectId: project?.id ?? null,
         }),
       })
-      setAiChatMessages(messages)
+      setAiChatMessages(response.messages)
+      setAiPendingActions(response.pendingActions)
+      setAiToolActivity(response.toolActivity)
       setAiChatText('')
       const updated = { ...aiChats.find(row => row.id === activeAiChat)!, updatedAt: new Date().toISOString() }
       setAiChats(rows => [updated, ...rows.filter(row => row.id !== activeAiChat)])
@@ -453,6 +470,26 @@ export default function App() {
     } finally {
       setAiChatLoading(false)
     }
+  }
+
+  async function confirmAiVariantAction(pending: AiPendingVariantAction) {
+    await action(async () => {
+      await api<AiPendingVariantAction>(`/api/ai/pending-actions/${pending.id}/confirm`, { method: 'POST' })
+      setAiPendingActions(rows => rows.filter(row => row.id !== pending.id))
+      const targetProject = projects.find(item => item.id === pending.projectId)
+      if (targetProject) {
+        setProject(targetProject)
+        setVariant(pending.targetVariant)
+        await refreshProject(targetProject, pending.targetVariant)
+      }
+    })
+  }
+
+  async function cancelAiVariantAction(pending: AiPendingVariantAction) {
+    await action(async () => {
+      await api<void>(`/api/ai/pending-actions/${pending.id}`, { method: 'DELETE' })
+      setAiPendingActions(rows => rows.filter(row => row.id !== pending.id))
+    })
   }
 
   async function restore(version: Version) {
@@ -731,7 +768,7 @@ export default function App() {
       <div className="ai-chat-settings">
         <label className="dialog-field">Provider<select value={aiProvider} onChange={event => { setAiProvider(event.target.value); setAiApiKey(''); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel(''); setAiProposal(null) }}>
           {aiProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-        </select></label>
+        </select><small className="ai-workspace-access">{project ? `Read-only tools can inspect “${project.name}”. New variants require your confirmation below.` : 'Select a workspace in the editor to enable variant and history tools.'}</small></label>
         <label className="dialog-field">API key<input type="password" autoComplete="off" value={aiApiKey} onChange={event => { setAiApiKey(event.target.value); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel('') }} maxLength={512} placeholder="Used for this session only" /></label>
         <div className="dialog-field ai-model-picker"><span>Model</span><div className="ai-model-row">
           {aiModels.length > 0 && !aiManualModel ? <select aria-label="Chat model" value={aiModel} onChange={event => { if (event.target.value === '__manual__') setAiManualModel(true); else setAiModel(event.target.value) }}>
@@ -765,7 +802,14 @@ export default function App() {
         <div className="ai-chat-main">
           <div className="ai-chat-messages" aria-live="polite">{activeAiChat ? aiChatMessages.length ? aiChatMessages.map(message => <article className={`ai-chat-message ${message.role}`} key={message.id}>
             <div><strong>{message.role === 'user' ? 'You' : 'Assistant'}</strong><time>{new Date(message.createdAt).toLocaleString()}{message.model ? ` · ${message.model}` : ''}</time></div><p>{message.content}</p>
-          </article>) : <p className="history-empty">Ask a question about your resume or application. Selected context is sent only with the next message.</p> : <p className="history-empty">Create a chat to begin. Your conversations remain private to your account.</p>}</div>
+          </article>) : <p className="history-empty">Ask a question about your resume or application. Selected context is sent only with the next message.</p> : <p className="history-empty">Create a chat to begin. Your conversations remain private to your account.</p>}
+            {aiToolActivity.length > 0 && <div className="ai-tool-activity" aria-label="Workspace actions used"><strong>Workspace activity</strong>{aiToolActivity.map((item, index) => <span key={`${item}-${index}`}>• {item}</span>)}</div>}
+            {aiPendingActions.map(pending => <article className="ai-action-card" key={pending.id}>
+              <div><span className="eyebrow">REVIEW BEFORE SAVING</span><h3>Create variant “{pending.targetVariant}”</h3></div>
+              <p>Based on <strong>{pending.sourceVariant}</strong>. This proposal has not changed any resume variant.</p>
+              <details><summary>Review proposed changes</summary><pre className="ai-diff">{pending.diff || 'No text differences.'}</pre></details>
+              <div className="ai-action-buttons"><button className="button primary" disabled={busy || aiChatLoading} onClick={() => confirmAiVariantAction(pending)}>Confirm and save new variant</button><button className="button" disabled={busy || aiChatLoading} onClick={() => cancelAiVariantAction(pending)}>Discard proposal</button></div>
+            </article>)}</div>
           <label className="dialog-field">Message<textarea value={aiChatText} maxLength={12000} onChange={event => setAiChatText(event.target.value)} placeholder="Ask for feedback, wording ideas, or help planning an application…" /></label>
           <div className="ai-chat-send"><small>{chatIncludeResume || chatCareerIds.length ? 'Selected context will be sent with this turn.' : 'No resume or Career Library content selected.'}</small><button className="button primary" disabled={!activeAiChat || aiChatLoading || !aiApiKey.trim() || !aiModel.trim() || !aiChatText.trim()} onClick={sendAiChatTurn}>{aiChatLoading ? 'Waiting for provider…' : 'Send message'}</button></div>
         </div>

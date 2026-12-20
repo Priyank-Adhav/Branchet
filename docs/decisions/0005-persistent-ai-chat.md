@@ -17,4 +17,4 @@
 - Chat text and custom instructions are personal data stored in Postgres and cascade on account deletion.
 - Providers receive the current chat turn and prior turns needed for context, plus only the resume/library items selected for that turn. Provider-side privacy and retention remain outside app control.
 - BYOK users must re-enter the API key after a browser reload. Persisting provider credentials would require a separate security design.
-- The first version has no streaming responses or agent tool calls. Provider replies are stored only after the provider returns successfully.
+- The first conversational version had no streaming responses or agent tool calls. The follow-up tool-use decision defines the constrained app actions.

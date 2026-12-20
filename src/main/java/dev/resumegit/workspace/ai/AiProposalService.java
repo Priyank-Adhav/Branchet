@@ -84,7 +84,7 @@ public class AiProposalService {
             throw new IllegalArgumentException("Job description must be between 1 and 50,000 characters.");
     }
 
-    private static String diff(String before, String after) {
+    static String diff(String before, String after) {
         RawText oldText = new RawText(before.getBytes(StandardCharsets.UTF_8));
         RawText newText = new RawText(after.getBytes(StandardCharsets.UTF_8));
         var edits = DiffAlgorithm.getAlgorithm(DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
