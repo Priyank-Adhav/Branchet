@@ -288,6 +288,31 @@ class GitVersionStoreTest {
     }
 
     @Test
+    void savedVersionQuotaIncludesHistoryAcrossVariantsButAllowsIdempotentRetry() {
+        GitVersionStore store = new JGitVersionStore(repositoriesDirectory, 1, 2);
+        UUID projectId = UUID.randomUUID();
+        store.initialize(projectId, "main");
+        SaveVersionRequest request = new SaveVersionRequest("main", "quota-save", "First", "main.tex", "resume", "");
+        Version saved = store.save(projectId, request);
+
+        assertEquals(saved.id(), store.save(projectId, request).id());
+        assertThrows(IllegalArgumentException.class, () -> store.save(projectId,
+                new SaveVersionRequest("main", "quota-second", "Second", "main.tex", "new resume", saved.id())));
+    }
+
+    @Test
+    void variantQuotaRejectsNewVariantAtConfiguredLimit() {
+        GitVersionStore store = new JGitVersionStore(repositoriesDirectory, 10, 1);
+        UUID projectId = UUID.randomUUID();
+        store.initialize(projectId, "main");
+        Version first = store.save(projectId, new SaveVersionRequest("main", "variant-quota-base", "First",
+                "main.tex", "resume", ""));
+
+        assertThrows(IllegalArgumentException.class, () -> store.createBranch(projectId, "backend", "main", first.id()));
+        assertEquals(List.of("main"), store.branches(projectId));
+    }
+
+    @Test
     void variantStartsAtSourceHeadAndThenAdvancesIndependently() throws Exception {
         GitVersionStore store = new JGitVersionStore(repositoriesDirectory);
         UUID projectId = UUID.randomUUID();

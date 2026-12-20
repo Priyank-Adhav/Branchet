@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -17,6 +18,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ProjectServiceOwnershipTest {
+
+    @Test
+    void creatingWorkspaceAtAccountLimitIsRejectedBeforeRepositoryCreation() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        GitVersionStore versions = mock(GitVersionStore.class);
+        AppUserService users = mock(AppUserService.class);
+        UUID ownerId = UUID.randomUUID();
+        when(users.requireGoogleUser("google-subject-a")).thenReturn(
+                new AppUser(ownerId, "google-subject-a", "a@example.test", "User A"));
+        when(jdbc.queryForObject("SELECT id FROM app_users WHERE id = ? FOR UPDATE", UUID.class, ownerId)).thenReturn(ownerId);
+        when(jdbc.queryForObject("SELECT count(*) FROM projects WHERE owner_id = ?", Integer.class, ownerId)).thenReturn(10);
+        ProjectService service = new ProjectService(jdbc, versions, users, 10);
+
+        assertThrows(IllegalArgumentException.class, () -> service.create("Too many", "google-subject-a"));
+        verify(versions, never()).initialize(any(), any());
+    }
 
     @Test
     void projectLookupIsAlwaysScopedToTheSignedInGoogleUser() {

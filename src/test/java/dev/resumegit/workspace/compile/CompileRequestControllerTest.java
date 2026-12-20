@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class CompileRequestControllerTest {
 
     private final CompileRequestController controller = new CompileRequestController(
-            null, new CompileStatusStore(), "/tmp/test-input", "/tmp/test-output", "requests", null, null);
+            null, new CompileStatusStore(), "/tmp/test-input", "/tmp/test-output", "requests", null, null, null, 20);
 
     @Test
     void rejectsEmptySourceBeforeQueueing() throws Exception {

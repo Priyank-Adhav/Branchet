@@ -59,4 +59,9 @@ resume:
     result-topic: ${COMPILE_RESULT_TOPIC:compile-results}
     runtime: ${COMPILE_RUNTIME:runsc}
     image: ${COMPILE_IMAGE:resume-texlive-sandbox:local}
+    max-per-user-per-hour: ${COMPILE_MAX_PER_USER_PER_HOUR:20}
+  limits:
+    max-projects-per-user: ${MAX_PROJECTS_PER_USER:10}
+    max-versions-per-project: ${MAX_VERSIONS_PER_PROJECT:100}
+    max-variants-per-project: ${MAX_VARIANTS_PER_PROJECT:10}
 

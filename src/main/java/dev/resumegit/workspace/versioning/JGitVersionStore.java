@@ -39,15 +39,25 @@ import java.util.concurrent.locks.ReentrantLock;
 public class JGitVersionStore implements GitVersionStore {
 
     private final Path repositoriesDirectory;
+    private final int maxVersionsPerProject;
+    private final int maxVariantsPerProject;
     private final ConcurrentHashMap<UUID, ReentrantLock> projectLocks = new ConcurrentHashMap<>();
 
     @Autowired
-    public JGitVersionStore(@Value("${resume.versioning.repositories-directory:./data/repositories}") String path) {
-        this(Path.of(path));
+    public JGitVersionStore(@Value("${resume.versioning.repositories-directory:./data/repositories}") String path,
+                            @Value("${resume.limits.max-versions-per-project:100}") int maxVersionsPerProject,
+                            @Value("${resume.limits.max-variants-per-project:10}") int maxVariantsPerProject) {
+        this(Path.of(path), maxVersionsPerProject, maxVariantsPerProject);
     }
 
     public JGitVersionStore(Path repositoriesDirectory) {
+        this(repositoriesDirectory, 100, 10);
+    }
+
+    public JGitVersionStore(Path repositoriesDirectory, int maxVersionsPerProject, int maxVariantsPerProject) {
         this.repositoriesDirectory = repositoriesDirectory.toAbsolutePath().normalize();
+        this.maxVersionsPerProject = maxVersionsPerProject;
+        this.maxVariantsPerProject = maxVariantsPerProject;
     }
 
     @Override
@@ -88,6 +98,9 @@ public class JGitVersionStore implements GitVersionStore {
                             }
                         }
                     }
+                }
+                if (countProjectVersions(repository) >= maxVersionsPerProject) {
+                    throw new IllegalArgumentException("This workspace reached its saved-version limit. Export your resume before creating another workspace.");
                 }
                 if (request.expectedHead() != null && !request.expectedHead().equals(currentHead)) {
                     throw new VersionConflictException("This variant changed since it was loaded. Refresh before saving.");
@@ -203,6 +216,8 @@ public class JGitVersionStore implements GitVersionStore {
                 String sourceRef = branchRef(sourceBranch);
                 ObjectId sourceHead = repository.resolve(sourceRef);
                 if (sourceHead == null) throw new VersionStoreException("The source variant has no saved version yet.");
+                if (repository.getRefDatabase().getRefsByPrefix(Constants.R_HEADS).size() >= maxVariantsPerProject)
+                    throw new IllegalArgumentException("This workspace reached its variant limit.");
                 if (expectedSourceHead != null && !expectedSourceHead.equals(sourceHead.name()))
                     throw new VersionConflictException("The source variant changed. Refresh before creating a variant.");
                 RefUpdate update = repository.updateRef(branchRef(name));
@@ -267,6 +282,9 @@ public class JGitVersionStore implements GitVersionStore {
                 if (targetHead != null) {
                     RevCommit retry = findRequestCommit(walk, targetHead, request.idempotencyKey());
                     if (retry != null) return toVersion(repository, retry, request.targetBranch());
+                }
+                if (countProjectVersions(repository) >= maxVersionsPerProject) {
+                    throw new IllegalArgumentException("This workspace reached its saved-version limit. Export your resume before creating another workspace.");
                 }
                 String currentHead = targetHead == null ? "" : targetHead.name();
                 if (!request.expectedTargetHead().equals(currentHead)) {
@@ -605,6 +623,18 @@ public class JGitVersionStore implements GitVersionStore {
             if (commit.getFullMessage().startsWith(marker)) return commit;
         }
         return null;
+    }
+
+    private static int countProjectVersions(Repository repository) throws IOException {
+        try (RevWalk walk = new RevWalk(repository)) {
+            for (org.eclipse.jgit.lib.Ref ref : repository.getRefDatabase().getRefsByPrefix(Constants.R_HEADS)) {
+                ObjectId head = ref.getObjectId();
+                if (head != null) walk.markStart(walk.parseCommit(head));
+            }
+            int count = 0;
+            for (RevCommit ignored : walk) count++;
+            return count;
+        }
     }
 
     private static String visibleMessage(RevCommit commit) {

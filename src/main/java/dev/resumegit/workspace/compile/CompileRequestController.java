@@ -39,6 +39,8 @@ public class CompileRequestController {
     private final String requestTopic;
     private final AppUserService users;
     private final CompileJobOwnerStore owners;
+    private final CompileQuotaStore quotas;
+    private final int hourlyLimit;
 
     public CompileRequestController(
             KafkaTemplate<String, String> kafkaTemplate,
@@ -47,7 +49,9 @@ public class CompileRequestController {
             @Value("${resume.compile.output-directory}") String outputDirectory,
             @Value("${resume.compile.request-topic}") String requestTopic,
             AppUserService users,
-            CompileJobOwnerStore owners) {
+            CompileJobOwnerStore owners,
+            CompileQuotaStore quotas,
+            @Value("${resume.compile.max-per-user-per-hour:20}") int hourlyLimit) {
         this.kafkaTemplate = kafkaTemplate;
         this.statuses = statuses;
         this.inputDirectory = Path.of(inputDirectory);
@@ -55,6 +59,8 @@ public class CompileRequestController {
         this.requestTopic = requestTopic;
         this.users = users;
         this.owners = owners;
+        this.quotas = quotas;
+        this.hourlyLimit = hourlyLimit;
     }
 
     @PostMapping
@@ -71,6 +77,10 @@ public class CompileRequestController {
         CompilerEngine engine = submission.engine() == null ? CompilerEngine.PDFLATEX : submission.engine();
         UUID id = UUID.randomUUID();
         UUID ownerId = users.requireGoogleUser(principal.getSubject()).id();
+        if (!quotas.reserve(ownerId, hourlyLimit)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "You have reached the compile limit. Try again in the next hour.");
+        }
         Path sourceFile = inputDirectory.resolve(id.toString()).resolve("main.tex");
         try {
             Files.createDirectories(sourceFile.getParent());

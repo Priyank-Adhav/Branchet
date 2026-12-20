@@ -2,6 +2,9 @@ package dev.resumegit.workspace.versioning;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.annotation.Transactional;
 import dev.resumegit.workspace.security.AppUserService;
 
 import java.util.List;
@@ -13,19 +16,34 @@ public class ProjectService {
     private final JdbcTemplate jdbc;
     private final GitVersionStore versionStore;
     private final AppUserService users;
+    private final int maxProjectsPerUser;
 
     public ProjectService(JdbcTemplate jdbc, GitVersionStore versionStore, AppUserService users) {
+        this(jdbc, versionStore, users, 10);
+    }
+
+    @Autowired
+    public ProjectService(JdbcTemplate jdbc, GitVersionStore versionStore, AppUserService users,
+                          @Value("${resume.limits.max-projects-per-user:10}") int maxProjectsPerUser) {
         this.jdbc = jdbc;
         this.versionStore = versionStore;
         this.users = users;
+        this.maxProjectsPerUser = maxProjectsPerUser;
     }
 
+    @Transactional
     public Project create(String name, String googleSubject) {
         if (name == null || name.isBlank() || name.length() > 100) {
             throw new IllegalArgumentException("Project name must be between 1 and 100 characters.");
         }
         UUID id = UUID.randomUUID();
         UUID ownerId = users.requireGoogleUser(googleSubject).id();
+        // Serialize project creation for this account so concurrent requests cannot exceed the cap.
+        jdbc.queryForObject("SELECT id FROM app_users WHERE id = ? FOR UPDATE", UUID.class, ownerId);
+        Integer projectCount = jdbc.queryForObject("SELECT count(*) FROM projects WHERE owner_id = ?", Integer.class, ownerId);
+        if (projectCount != null && projectCount >= maxProjectsPerUser) {
+            throw new IllegalArgumentException("You have reached the limit of " + maxProjectsPerUser + " workspaces.");
+        }
         try {
             versionStore.initialize(id, "main");
             return jdbc.queryForObject("""
