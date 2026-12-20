@@ -7,6 +7,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import dev.resumegit.workspace.career.CareerLibraryController;
+import dev.resumegit.workspace.career.CareerLibraryService;
+import dev.resumegit.workspace.ai.AiChatController;
+import dev.resumegit.workspace.ai.AiChatService;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = AuthController.class, properties = {
+@WebMvcTest(controllers = {AuthController.class, CareerLibraryController.class, AiChatController.class}, properties = {
         "spring.profiles.active=api",
         "resume.frontend-url=http://localhost:5173",
         "spring.security.oauth2.client.registration.google.client-id=test-client-id",
@@ -32,6 +36,12 @@ class WebSecurityConfigurationTest {
 
     @MockitoBean
     private MeterRegistry meters;
+
+    @MockitoBean
+    private CareerLibraryService careerLibrary;
+
+    @MockitoBean
+    private AiChatService aiChat;
 
     @Test
     void protectedApiReturns401ForAnUnauthenticatedRequest() throws Exception {
@@ -52,6 +62,24 @@ class WebSecurityConfigurationTest {
         mockMvc.perform(post("/api/projects/" + java.util.UUID.randomUUID() + "/ai/proposals").with(csrf()))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/ai/models").with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void careerLibraryRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/career-library"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/career-library").with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aiChatAndInstructionsRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/ai/chats"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/ai/chats").with(csrf()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/ai/instructions"))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -113,4 +113,39 @@ class AiProviderClientTest {
         assertFalse(catalog.available());
         assertTrue(catalog.models().isEmpty());
     }
+
+    @Test
+    void sendsPreviousConversationTurnsUsingOpenAiChatRoles() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.openai.com/v1/chat/completions"))
+                .andExpect(header("Authorization", "Bearer temporary-key"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"role\":\"assistant\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("earlier assistant reply")))
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"Helpful reply\"}}]}", MediaType.APPLICATION_JSON));
+
+        String output = new AiProviderClient(builder.build()).chat(AiProvider.OPENAI, "chat-model", "temporary-key", "system rules",
+                java.util.List.of(new AiPromptMessage("user", "earlier question"),
+                        new AiPromptMessage("assistant", "earlier assistant reply"),
+                        new AiPromptMessage("user", "current question")));
+
+        assertEquals("Helpful reply", output);
+        server.verify();
+    }
+
+    @Test
+    void translatesAssistantTurnsToGeminiModelRole() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-model:generateContent"))
+                .andExpect(header("x-goog-api-key", "gemini-key"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"role\":\"model\"")))
+                .andRespond(withSuccess("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Reply\"}]}}]}", MediaType.APPLICATION_JSON));
+
+        String output = new AiProviderClient(builder.build()).chat(AiProvider.GEMINI, "gemini-model", "gemini-key", "system rules",
+                java.util.List.of(new AiPromptMessage("user", "question"), new AiPromptMessage("assistant", "answer")));
+
+        assertEquals("Reply", output);
+        server.verify();
+    }
 }

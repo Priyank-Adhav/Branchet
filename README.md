@@ -107,6 +107,16 @@ The API key is held in browser memory, sent to the app in the request body, and 
 
 Generating a proposal does not save or change a variant. After reviewing the diff, choose a new variant name to create a separate variant and save the proposal there. The source variant remains unchanged. Provider-specific model names, availability, request limits, and compatible features are controlled by each provider and may change.
 
+## Career Library
+
+The signed-in user can keep reusable career details in a private library. Each item has a category, a title, and free-form notes, so it can hold experience, projects, education, skills, achievements, and other information that may not belong in the current resume. Items are independent of resume projects and are available across the user's workspaces. This initial slice does not send library content to an AI provider; AI access and reuse in cover letters or recruiter messages will be added in later slices.
+
+## Persistent AI chat
+
+Signed-in users can save multiple AI chats and their messages, rename or delete chats, and save additional personal instructions for future turns. A provider and model are selected from the existing BYOK picker. The API key remains in browser memory and must be supplied again after a reload; it is never stored with chats. The app retains baseline factuality and safety instructions when it adds the user's custom instructions.
+
+For each turn, users can opt in to send the current resume draft and select specific Career Library items. The interface previews the selected content. Those context items are sent to the chosen provider for that turn, but the app does not copy them into the saved chat transcript. Chat messages and assistant replies are persisted in Postgres. This slice is conversational only: it has no tools that inspect or change variants, history, or other workspace data.
+
 The script reports request latency/failures and compile completion. Grafana shows compile queue depth, active compiles, queue wait and execution percentiles, version-save HTTP latency, and version conflicts. The worker uses two consumers and the API provisions two request-topic partitions, configurable through `COMPILE_WORKER_CONCURRENCY`. Run once as a baseline, make a targeted change only after identifying a bottleneck, then run the same workload again. Do not compare runs with different hardware, resume sizes, service counts, or load parameters.
 
 Submit a small compile job from another terminal:
@@ -164,6 +174,6 @@ Source text is staged in a shared local volume and is not placed in Kafka; the w
 
 ## Decisions and limits
 
-See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md), [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md), and [the BYOK AI decision](docs/decisions/0003-byok-ai-proposals.md). This local setup uses OAuth credentials from `.env`; it does not yet have a production secrets manager, TLS termination, durable compile status, account deletion flow, or a PDF retention policy. Quota values can be adjusted with `COMPILE_MAX_PER_USER_PER_HOUR`, `MAX_PROJECTS_PER_USER`, `MAX_VARIANTS_PER_PROJECT`, and `MAX_VERSIONS_PER_PROJECT`.
+See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md), [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md), [the BYOK AI decision](docs/decisions/0003-byok-ai-proposals.md), [the Career Library decision](docs/decisions/0004-career-library.md), and [the persistent AI chat decision](docs/decisions/0005-persistent-ai-chat.md). This local setup uses OAuth credentials from `.env`; it does not yet have a production secrets manager, TLS termination, durable compile status, account deletion flow, or a PDF retention policy. Quota values can be adjusted with `COMPILE_MAX_PER_USER_PER_HOUR`, `MAX_PROJECTS_PER_USER`, `MAX_VARIANTS_PER_PROJECT`, and `MAX_VERSIONS_PER_PROJECT`.
 
 **Runtime risk:** mounting a rootful Docker socket into the worker gives a compromised worker root-equivalent control over the host. The compiler container is hardened with gVisor, but the current local Compose arrangement is not suitable for a public server. Before any public deployment, move the worker to a dedicated rootless runtime/host boundary and review it again.

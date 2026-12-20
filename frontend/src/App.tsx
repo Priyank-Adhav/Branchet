@@ -51,6 +51,9 @@ type AnalysisReport = { readiness: { id: string; title: string; status: string; 
 type AiProposal = { provider: string; model: string; sourceVariant: string; sourceHead: string; content: string; diff: string }
 type AiModelOption = { id: string; displayName: string }
 type AiModelCatalog = { provider: string; available: boolean; models: AiModelOption[] }
+type CareerEntry = { id: string; category: string; title: string; content: string; createdAt: string; updatedAt: string }
+type AiConversation = { id: string; title: string; createdAt: string; updatedAt: string }
+type AiChatMessage = { id: string; role: 'user' | 'assistant'; content: string; provider: string | null; model: string | null; createdAt: string }
 const aiProviders = [
   ['OPENAI', 'OpenAI'], ['GEMINI', 'Gemini'], ['ANTHROPIC', 'Anthropic'], ['OPENROUTER', 'OpenRouter'],
   ['GROQ', 'Groq'], ['DEEPSEEK', 'DeepSeek'], ['MISTRAL', 'Mistral'], ['TOGETHER', 'Together AI'],
@@ -122,6 +125,21 @@ export default function App() {
   const [aiModelsLoading, setAiModelsLoading] = useState(false)
   const [aiProposal, setAiProposal] = useState<AiProposal | null>(null)
   const [aiVariantName, setAiVariantName] = useState('ai-tailored')
+  const [careerEntries, setCareerEntries] = useState<CareerEntry[]>([])
+  const [careerEntryId, setCareerEntryId] = useState('')
+  const [careerCategory, setCareerCategory] = useState('EXPERIENCE')
+  const [careerTitle, setCareerTitle] = useState('')
+  const [careerContent, setCareerContent] = useState('')
+  const [aiChats, setAiChats] = useState<AiConversation[]>([])
+  const [activeAiChat, setActiveAiChat] = useState('')
+  const [aiChatMessages, setAiChatMessages] = useState<AiChatMessage[]>([])
+  const [aiChatText, setAiChatText] = useState('')
+  const [aiChatTitle, setAiChatTitle] = useState('')
+  const [aiChatLoading, setAiChatLoading] = useState(false)
+  const [aiInstructions, setAiInstructions] = useState('')
+  const [aiInstructionsSaved, setAiInstructionsSaved] = useState('')
+  const [chatIncludeResume, setChatIncludeResume] = useState(false)
+  const [chatCareerIds, setChatCareerIds] = useState<string[]>([])
   const shareToken = new URLSearchParams(window.location.search).get('share')
   const [shareLinks, setShareLinks] = useState<ShareLink[]>([])
   const [shareDialog, setShareDialog] = useState(false)
@@ -170,6 +188,16 @@ export default function App() {
         const profile = await api<UserProfile>('/api/auth/me')
         setUser(profile)
         await refreshProjects()
+        const [entries, conversations, savedInstructions] = await Promise.all([
+          api<CareerEntry[]>('/api/career-library'),
+          api<AiConversation[]>('/api/ai/chats'),
+          api<{ customInstructions: string }>('/api/ai/instructions'),
+        ])
+        setCareerEntries(entries)
+        setAiChats(conversations)
+        if (conversations.length) setActiveAiChat(conversations[0].id)
+        setAiInstructions(savedInstructions.customInstructions)
+        setAiInstructionsSaved(savedInstructions.customInstructions)
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 401) {
           setError(e instanceof Error ? e.message : 'Could not connect to the workspace.')
@@ -181,6 +209,17 @@ export default function App() {
     loadSession()
   }, [])
   useEffect(() => { if (project) refreshProject(project, variant).catch(e => setError(e.message)) }, [project?.id, variant])
+  useEffect(() => {
+    if (!activeAiChat) { setAiChatMessages([]); setAiChatTitle(''); return }
+    let current = true
+    api<AiChatMessage[]>(`/api/ai/chats/${activeAiChat}/messages`).then(messages => {
+      if (current) setAiChatMessages(messages)
+    }).catch(e => { if (current) setError(e.message) })
+    return () => { current = false }
+  }, [activeAiChat])
+  useEffect(() => {
+    setAiChatTitle(aiChats.find(chat => chat.id === activeAiChat)?.title ?? '')
+  }, [activeAiChat, aiChats])
   useEffect(() => { setAiProposal(null) }, [project?.id, variant])
   useEffect(() => {
     if (!project || shareToken) return
@@ -307,7 +346,113 @@ export default function App() {
       setAiManualModel(false)
       setAiModel('')
       setAiProposal(null)
+      setAiChats([])
+      setActiveAiChat('')
+      setAiChatMessages([])
+      setAiChatText('')
+      setAiInstructions('')
+      setAiInstructionsSaved('')
+      setCareerEntries([])
+      resetCareerForm()
     })
+  }
+
+  function resetCareerForm() {
+    setCareerEntryId('')
+    setCareerCategory('EXPERIENCE')
+    setCareerTitle('')
+    setCareerContent('')
+  }
+
+  function editCareerEntry(entry: CareerEntry) {
+    setCareerEntryId(entry.id)
+    setCareerCategory(entry.category)
+    setCareerTitle(entry.title)
+    setCareerContent(entry.content)
+  }
+
+  async function saveCareerEntry() {
+    await action(async () => {
+      const payload = { category: careerCategory, title: careerTitle, content: careerContent }
+      const path = careerEntryId ? `/api/career-library/${careerEntryId}` : '/api/career-library'
+      const saved = await api<CareerEntry>(path, { method: careerEntryId ? 'PUT' : 'POST', body: JSON.stringify(payload) })
+      setCareerEntries(rows => [saved, ...rows.filter(entry => entry.id !== saved.id)]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+      resetCareerForm()
+    })
+  }
+
+  async function deleteCareerEntry(entry: CareerEntry) {
+    await action(async () => {
+      await api<void>(`/api/career-library/${entry.id}`, { method: 'DELETE' })
+      setCareerEntries(rows => rows.filter(row => row.id !== entry.id))
+      setChatCareerIds(ids => ids.filter(id => id !== entry.id))
+      if (careerEntryId === entry.id) resetCareerForm()
+    })
+  }
+
+  async function createAiChat() {
+    await action(async () => {
+      const chat = await api<AiConversation>('/api/ai/chats', { method: 'POST', body: JSON.stringify({ title: 'New chat' }) })
+      setAiChats(rows => [chat, ...rows])
+      setActiveAiChat(chat.id)
+      setAiChatMessages([])
+    })
+  }
+
+  async function renameAiChat() {
+    if (!activeAiChat || !aiChatTitle.trim()) return
+    await action(async () => {
+      const chat = await api<AiConversation>(`/api/ai/chats/${activeAiChat}`, {
+        method: 'PATCH', body: JSON.stringify({ title: aiChatTitle.trim() }),
+      })
+      setAiChats(rows => rows.map(row => row.id === chat.id ? chat : row))
+    })
+  }
+
+  async function deleteAiChat() {
+    const chat = aiChats.find(row => row.id === activeAiChat)
+    if (!chat || !window.confirm(`Delete “${chat.title}” and its saved messages?`)) return
+    await action(async () => {
+      await api<void>(`/api/ai/chats/${chat.id}`, { method: 'DELETE' })
+      const remaining = aiChats.filter(row => row.id !== chat.id)
+      setAiChats(remaining)
+      setActiveAiChat(remaining[0]?.id ?? '')
+      setAiChatMessages([])
+    })
+  }
+
+  async function saveAiInstructions() {
+    await action(async () => {
+      const saved = await api<{ customInstructions: string }>('/api/ai/instructions', {
+        method: 'PUT', body: JSON.stringify({ customInstructions: aiInstructions }),
+      })
+      setAiInstructions(saved.customInstructions)
+      setAiInstructionsSaved(saved.customInstructions)
+    })
+  }
+
+  async function sendAiChatTurn() {
+    if (!activeAiChat || !aiChatText.trim()) return
+    setAiChatLoading(true)
+    setError('')
+    try {
+      const messages = await api<AiChatMessage[]>(`/api/ai/chats/${activeAiChat}/turns`, {
+        method: 'POST', body: JSON.stringify({
+          provider: aiProvider, model: aiModel, apiKey: aiApiKey, message: aiChatText,
+          includeResume: chatIncludeResume, resumeContent: chatIncludeResume ? source : null,
+          careerEntryIds: chatCareerIds,
+        }),
+      })
+      setAiChatMessages(messages)
+      setAiChatText('')
+      const updated = { ...aiChats.find(row => row.id === activeAiChat)!, updatedAt: new Date().toISOString() }
+      setAiChats(rows => [updated, ...rows.filter(row => row.id !== activeAiChat)])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The AI chat request failed.')
+    } finally {
+      setAiChatLoading(false)
+    }
   }
 
   async function restore(version: Version) {
@@ -579,6 +724,72 @@ export default function App() {
       <div className="heading-actions"><button className="button quiet" onClick={exportZip}>↓ Export .zip</button><button className="button primary" disabled={!project || busy} onClick={saveVersion}>Save version <span>↗</span></button></div>
     </div>
     {!project && <section className="empty-project"><div className="empty-icon">✳</div><h2>Start with a clean page.</h2><p>Create a resume workspace, then edit, preview, and save versions here.</p><div className="create-row"><input value={projectName} onChange={e => setProjectName(e.target.value)} aria-label="Project name"/><button className="button primary" disabled={busy} onClick={createProject}>Create workspace</button></div></section>}
+    {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
+    <section className="history-panel panel ai-chat-panel">
+      <div className="history-title"><div><span className="eyebrow">PRIVATE CHAT · SAVED TO YOUR ACCOUNT</span><h2>AI application assistant</h2></div><button className="button" disabled={busy || aiChatLoading} onClick={createAiChat}>+ New chat</button></div>
+      <p className="analysis-disclaimer">Chat messages and custom instructions persist across sessions. Your provider key is required for each session and is never saved. The selected provider receives each message and any context you choose to include.</p>
+      <div className="ai-chat-settings">
+        <label className="dialog-field">Provider<select value={aiProvider} onChange={event => { setAiProvider(event.target.value); setAiApiKey(''); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel(''); setAiProposal(null) }}>
+          {aiProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+        </select></label>
+        <label className="dialog-field">API key<input type="password" autoComplete="off" value={aiApiKey} onChange={event => { setAiApiKey(event.target.value); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel('') }} maxLength={512} placeholder="Used for this session only" /></label>
+        <div className="dialog-field ai-model-picker"><span>Model</span><div className="ai-model-row">
+          {aiModels.length > 0 && !aiManualModel ? <select aria-label="Chat model" value={aiModel} onChange={event => { if (event.target.value === '__manual__') setAiManualModel(true); else setAiModel(event.target.value) }}>
+            {aiModels.map(model => <option key={model.id} value={model.id}>{model.displayName} · {model.id}</option>)}<option value="__manual__">Enter a model ID manually…</option>
+          </select> : <input aria-label="Chat model ID" value={aiModel} onChange={event => setAiModel(event.target.value)} maxLength={160} placeholder="Load models or enter a model ID" />}
+          {aiManualModel && aiModels.length > 0 && <button className="text-button" type="button" onClick={() => setAiManualModel(false)}>Choose from list</button>}
+          <button className="button" type="button" disabled={aiModelsLoading || !aiApiKey.trim()} onClick={loadAiModels}>{aiModelsLoading ? 'Loading…' : 'Load models'}</button>
+        </div><small>{aiCatalogAvailable === false ? 'Enter the model ID manually for this provider.' : 'Model list lookup is optional; manual entry is available.'}</small></div>
+      </div>
+      <div className="ai-instructions">
+        <label className="dialog-field">Your additional AI instructions<textarea value={aiInstructions} maxLength={8000} onChange={event => setAiInstructions(event.target.value)} placeholder="For example: use concise, direct language and prefer examples from my backend projects." /></label>
+        <div className="ai-instructions-actions"><small>{aiInstructions.length}/8000 characters{aiInstructions !== aiInstructionsSaved ? ' · unsaved changes' : ' · saved'}</small><button className="button" disabled={busy || aiInstructions === aiInstructionsSaved} onClick={saveAiInstructions}>Save instructions</button></div>
+      </div>
+      <div className="ai-chat-layout">
+        <aside className="ai-chat-sidebar">
+          <label className="dialog-field">Saved chats<select aria-label="Saved chats" value={activeAiChat} onChange={event => setActiveAiChat(event.target.value)}>
+            <option value="">Choose a chat</option>{aiChats.map(chat => <option value={chat.id} key={chat.id}>{chat.title}</option>)}
+          </select></label>
+          {activeAiChat && <><label className="dialog-field">Chat title<input value={aiChatTitle} maxLength={120} onChange={event => setAiChatTitle(event.target.value)} /></label>
+            <div className="ai-chat-title-actions"><button className="button" disabled={busy || !aiChatTitle.trim()} onClick={renameAiChat}>Rename</button><button className="text-button" disabled={busy || aiChatLoading} onClick={deleteAiChat}>Delete chat</button></div></>}
+          <fieldset className="ai-context-options"><legend>Include with this message</legend>
+            <label><input type="checkbox" checked={chatIncludeResume} disabled={!project} onChange={event => setChatIncludeResume(event.target.checked)} /> Current resume draft{!project ? ' · create a workspace first' : ''}</label>
+            {careerEntries.length ? <div className="ai-career-context"><span>Career Library items</span>{careerEntries.map(entry => <label key={entry.id}><input type="checkbox" checked={chatCareerIds.includes(entry.id)} onChange={event => setChatCareerIds(ids => event.target.checked ? [...ids, entry.id] : ids.filter(id => id !== entry.id))} />{entry.title}</label>)}</div> : <small>Add items to Career Library to include them here.</small>}
+          </fieldset>
+          <details className="ai-context-preview"><summary>Preview context sent with this turn</summary>
+            {chatIncludeResume && <><strong>Current resume draft</strong><pre>{source}</pre></>}
+            {careerEntries.filter(entry => chatCareerIds.includes(entry.id)).map(entry => <div key={entry.id}><strong>{entry.category} · {entry.title}</strong><pre>{entry.content}</pre></div>)}
+            {!chatIncludeResume && chatCareerIds.length === 0 && <small>No saved career details or resume draft selected.</small>}
+          </details>
+        </aside>
+        <div className="ai-chat-main">
+          <div className="ai-chat-messages" aria-live="polite">{activeAiChat ? aiChatMessages.length ? aiChatMessages.map(message => <article className={`ai-chat-message ${message.role}`} key={message.id}>
+            <div><strong>{message.role === 'user' ? 'You' : 'Assistant'}</strong><time>{new Date(message.createdAt).toLocaleString()}{message.model ? ` · ${message.model}` : ''}</time></div><p>{message.content}</p>
+          </article>) : <p className="history-empty">Ask a question about your resume or application. Selected context is sent only with the next message.</p> : <p className="history-empty">Create a chat to begin. Your conversations remain private to your account.</p>}</div>
+          <label className="dialog-field">Message<textarea value={aiChatText} maxLength={12000} onChange={event => setAiChatText(event.target.value)} placeholder="Ask for feedback, wording ideas, or help planning an application…" /></label>
+          <div className="ai-chat-send"><small>{chatIncludeResume || chatCareerIds.length ? 'Selected context will be sent with this turn.' : 'No resume or Career Library content selected.'}</small><button className="button primary" disabled={!activeAiChat || aiChatLoading || !aiApiKey.trim() || !aiModel.trim() || !aiChatText.trim()} onClick={sendAiChatTurn}>{aiChatLoading ? 'Waiting for provider…' : 'Send message'}</button></div>
+        </div>
+      </div>
+    </section>
+    <section className="history-panel panel career-library">
+      <div className="history-title"><div><span className="eyebrow">PRIVATE TO YOUR ACCOUNT</span><h2>Career Library</h2></div><span className="history-count">{careerEntries.length} ITEMS</span></div>
+      <p className="analysis-disclaimer">Keep reusable details about your experience, skills, education, projects, and achievements. Store only information you’re comfortable keeping in this account.</p>
+      <div className="career-library-grid">
+        <div className="career-entry-list">{careerEntries.length ? careerEntries.map(entry => <article className="career-entry" key={entry.id}>
+          <div><span className="career-category">{entry.category}</span><h3>{entry.title}</h3><p>{entry.content}</p></div>
+          <div className="career-entry-actions"><button className="text-button" disabled={busy} onClick={() => editCareerEntry(entry)}>Edit</button><button className="text-button" disabled={busy} onClick={() => deleteCareerEntry(entry)}>Delete</button></div>
+        </article>) : <p className="history-empty">Nothing saved yet. Add a detail you may want to reuse in your applications.</p>}</div>
+        <div className="career-entry-form">
+          <h3>{careerEntryId ? 'Edit library item' : 'Add to your library'}</h3>
+          <label className="dialog-field">Category<select value={careerCategory} onChange={event => setCareerCategory(event.target.value)}>
+            {['EXPERIENCE', 'PROJECT', 'EDUCATION', 'SKILL', 'ACHIEVEMENT', 'CERTIFICATION', 'OTHER'].map(category => <option key={category}>{category}</option>)}
+          </select></label>
+          <label className="dialog-field">Title<input value={careerTitle} maxLength={120} onChange={event => setCareerTitle(event.target.value)} placeholder="For example: Backend internship at Acme" /></label>
+          <label className="dialog-field">Details<textarea value={careerContent} maxLength={20000} onChange={event => setCareerContent(event.target.value)} placeholder="Add the facts, context, dates, outcomes, or notes you may want to reuse." /></label>
+          <div className="career-form-actions"><button className="button primary" disabled={busy || !careerTitle.trim() || !careerContent.trim()} onClick={saveCareerEntry}>{careerEntryId ? 'Save changes' : 'Add item'}</button>{careerEntryId && <button className="button" disabled={busy} onClick={resetCareerForm}>Cancel edit</button>}</div>
+        </div>
+      </div>
+    </section>
     {project && <>
       <nav className="toolbar">
         <div className="variant-control"><span className="toolbar-label">VARIANT</span><select value={variant} onChange={e => setVariant(e.target.value)}>{variants.map(item => <option key={item.name}>{item.name}</option>)}</select><span className="branch-icon">⑂</span></div>
@@ -586,7 +797,6 @@ export default function App() {
         <div className="variant-create"><input placeholder="New variant name" value={newVariant} onChange={e => setNewVariant(e.target.value)} /><button onClick={createVariant} disabled={busy || !newVariant.trim()}>+ Create variant</button></div>
         <div className="toolbar-right"><span className="saved-indicator"><i/> {head ? 'Versioned' : 'Unsaved draft'}</span><button className="button compile" onClick={compileSource} disabled={busy}>▻ Compile PDF</button></div>
       </nav>
-      {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
       <section className="editor-grid">
         <div className="editor-panel panel">
           <div className="panel-head"><div><span className="file-icon">▤</span><strong>main.tex</strong><span className="file-badge">LaTeX</span></div><span className="panel-subtle">{source.length.toLocaleString()} characters</span></div>

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.ArrayList;
 
 public class AiProviderClient implements AiTextGenerator {
     private static final String ANTHROPIC_VERSION = "2023-06-01";
@@ -22,12 +23,17 @@ public class AiProviderClient implements AiTextGenerator {
 
     @Override
     public String generate(AiProvider provider, String model, String apiKey, String systemPrompt, String userPrompt) {
+        return chat(provider, model, apiKey, systemPrompt, List.of(new AiPromptMessage("user", userPrompt)));
+    }
+
+    @Override
+    public String chat(AiProvider provider, String model, String apiKey, String systemPrompt, List<AiPromptMessage> messages) {
         try {
             Map<?, ?> response = client.post()
                     .uri(uri(provider, model))
                     .headers(headers -> setAuthentication(headers, provider, apiKey))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(requestBody(provider, model, systemPrompt, userPrompt))
+                    .body(requestBody(provider, model, systemPrompt, messages))
                     .retrieve()
                     .body(Map.class);
             String text = extractText(provider, response);
@@ -93,19 +99,25 @@ public class AiProviderClient implements AiTextGenerator {
     }
 
     private static Map<String, Object> requestBody(AiProvider provider, String model,
-                                                    String systemPrompt, String userPrompt) {
+                                                    String systemPrompt, List<AiPromptMessage> messages) {
         if (provider.protocol() == AiProvider.Protocol.ANTHROPIC) {
             return Map.of("model", model, "max_tokens", 6000, "system", systemPrompt,
-                    "messages", List.of(Map.of("role", "user", "content", userPrompt)));
+                    "messages", messages.stream().map(message -> Map.of("role", message.role(), "content", message.content())).toList());
         }
         if (provider.protocol() == AiProvider.Protocol.GEMINI) {
+            List<Map<String, Object>> contents = messages.stream().map(message -> Map.<String, Object>of(
+                    "role", message.role().equals("assistant") ? "model" : "user",
+                    "parts", List.of(Map.of("text", message.content())))).toList();
             return Map.of("systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
-                    "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))),
+                    "contents", contents,
                     "generationConfig", Map.of("maxOutputTokens", 6000));
         }
+        List<Map<String, Object>> requestMessages = new ArrayList<>();
+        requestMessages.add(Map.of("role", "system", "content", systemPrompt));
+        messages.stream().map(message -> Map.<String, Object>of("role", message.role(), "content", message.content()))
+                .forEach(requestMessages::add);
         return Map.of("model", model, "max_tokens", 6000,
-                "messages", List.of(Map.of("role", "system", "content", systemPrompt),
-                        Map.of("role", "user", "content", userPrompt)));
+                "messages", requestMessages);
     }
 
     private static String extractText(AiProvider provider, Map<?, ?> response) {
