@@ -82,6 +82,25 @@ The first run downloads container images and Maven dependencies. Services bind t
 Project and compile APIs require a signed-in Google account. The API stores a stable Google subject ID and profile display fields, never the Google password or OAuth client secret. Project records and compile-job records are scoped to the signed-in account.
 - Kafka: `localhost:9094`
 
+## Local load test
+
+The k6 script runs 12 compile jobs and 6 sequential version-save attempts against a local signed-in account by default. `COMPILE_ITERATIONS` can lower compile submissions when fewer than 12 remain in the hourly quota. It uses a chosen workspace/variant, so use a disposable local workspace with fewer than 90 saved versions. The compile workload stays below the default 20-per-hour limit. Install k6 separately; it is not a runtime dependency.
+
+In fish, paste the `Cookie` header value from your authenticated browser session into a hidden prompt, then run the script. Keep that session value local and unset it afterward:
+
+```fish
+read -s -P 'Cookie header (hidden): ' SESSION_COOKIE
+set -x SESSION_COOKIE $SESSION_COOKIE
+set -x PROJECT_ID 'your-local-project-uuid'
+set -x VARIANT main
+k6 run infra/load/k6-local.js
+set -e SESSION_COOKIE
+set -e PROJECT_ID
+set -e VARIANT
+```
+
+The script reports request latency/failures and compile completion. Grafana shows compile queue depth, active compiles, queue wait and execution percentiles, version-save HTTP latency, and version conflicts. The worker uses two consumers and the API provisions two request-topic partitions, configurable through `COMPILE_WORKER_CONCURRENCY`. Run once as a baseline, make a targeted change only after identifying a bottleneck, then run the same workload again. Do not compare runs with different hardware, resume sizes, service counts, or load parameters.
+
 Submit a small compile job from another terminal:
 
 ```sh

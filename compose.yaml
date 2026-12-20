@@ -45,6 +45,8 @@ services:
       COMPILE_OUTPUT_DIRECTORY: /compile-data/output
       COMPILE_RUNTIME: ${COMPILE_RUNTIME:-runsc}
       COMPILE_IMAGE: resume-texlive-sandbox:local
+      COMPILE_MAX_PER_USER_PER_HOUR: ${COMPILE_MAX_PER_USER_PER_HOUR:-20}
+      COMPILE_WORKER_CONCURRENCY: ${COMPILE_WORKER_CONCURRENCY:-2}
     volumes:
       - compile_data:/compile-data
       - git_repositories:/data/repositories
@@ -79,6 +81,7 @@ services:
       COMPILE_OUTPUT_DIRECTORY: /compile-data/output
       COMPILE_RUNTIME: ${COMPILE_RUNTIME:-runsc}
       COMPILE_IMAGE: resume-texlive-sandbox:local
+      COMPILE_WORKER_CONCURRENCY: ${COMPILE_WORKER_CONCURRENCY:-2}
     volumes:
       - compile_data:/compile-data
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock

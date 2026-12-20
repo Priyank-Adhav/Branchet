@@ -4,12 +4,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import io.micrometer.core.instrument.MeterRegistry;
 
 @RestControllerAdvice(assignableTypes = ProjectController.class)
 public class VersioningExceptionHandler {
 
+    private final MeterRegistry meters;
+    public VersioningExceptionHandler(MeterRegistry meters) { this.meters = meters; }
+
     @ExceptionHandler(VersionConflictException.class)
     public ProblemDetail handleConflict(VersionConflictException exception) {
+        meters.counter("resume.versioning.conflicts").increment();
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 

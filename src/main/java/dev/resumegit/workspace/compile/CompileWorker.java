@@ -33,7 +33,8 @@ public class CompileWorker {
         this.resultTopic = resultTopic;
     }
 
-    @KafkaListener(topics = "${resume.compile.request-topic}", groupId = "compile-worker")
+    @KafkaListener(topics = "${resume.compile.request-topic}", groupId = "compile-worker",
+            concurrency = "${resume.compile.worker.concurrency:2}")
     public void receive(String message) {
         CompileJobCodec.Request request;
         try {
