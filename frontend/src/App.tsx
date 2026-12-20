@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
-import { oneDark } from '@codemirror/theme-one-dark'
 import JSZip from 'jszip'
 
 const API = import.meta.env.VITE_API_BASE ?? 'http://localhost:8080'
@@ -61,6 +61,17 @@ const aiProviders = [
   ['GROQ', 'Groq'], ['DEEPSEEK', 'DeepSeek'], ['MISTRAL', 'Mistral'], ['TOGETHER', 'Together AI'],
   ['FIREWORKS', 'Fireworks AI'], ['CEREBRAS', 'Cerebras'], ['XAI', 'xAI'],
 ]
+
+type WorkspaceMode = 'editor' | 'chat'
+type ToolView = 'history' | 'library' | 'sharing' | 'tailor' | 'analysis'
+
+function readWorkspaceMode(): WorkspaceMode {
+  try {
+    return localStorage.getItem('resume-workspace.mode') === 'chat' ? 'chat' : 'editor'
+  } catch {
+    return 'editor'
+  }
+}
 
 const csrfState: CsrfResponse = { token: '', headerName: 'X-CSRF-TOKEN' }
 
@@ -155,6 +166,123 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(readWorkspaceMode)
+  const [workPanelOpen, setWorkPanelOpen] = useState(() => {
+    try { return localStorage.getItem('resume-workspace.work-panel-open') !== 'false' } catch { return true }
+  })
+  const [toolsPanelOpen, setToolsPanelOpen] = useState(() => {
+    try { return localStorage.getItem('resume-workspace.tools-panel-open') === 'true' } catch { return false }
+  })
+  const [toolView, setToolView] = useState<ToolView>('history')
+  const [previewOpen, setPreviewOpen] = useState(() => {
+    try { return localStorage.getItem('resume-workspace.preview-open') !== 'false' } catch { return true }
+  })
+  const [editorWidth, setEditorWidth] = useState(() => {
+    try {
+      const stored = Number(localStorage.getItem('resume-workspace.editor-width'))
+      return Number.isFinite(stored) && stored >= 360 && stored <= 1100 ? stored : 620
+    } catch {
+      return 620
+    }
+  })
+  const [toolsWidth, setToolsWidth] = useState(() => {
+    try {
+      const stored = Number(localStorage.getItem('resume-workspace.tools-width'))
+      return Number.isFinite(stored) && stored >= 400 && stored <= 900 ? stored : 480
+    } catch {
+      return 480
+    }
+  })
+
+  useEffect(() => {
+    try { localStorage.setItem('resume-workspace.mode', workspaceMode) } catch { /* Layout remains usable when storage is blocked. */ }
+  }, [workspaceMode])
+
+  useEffect(() => {
+    const appColor = getComputedStyle(document.documentElement).getPropertyValue('--app-bg').trim()
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', appColor)
+  }, [])
+
+  useEffect(() => {
+    try { localStorage.setItem('resume-workspace.work-panel-open', String(workPanelOpen)) } catch { /* Layout remains usable when storage is blocked. */ }
+  }, [workPanelOpen])
+
+  useEffect(() => {
+    try { localStorage.setItem('resume-workspace.tools-panel-open', String(toolsPanelOpen)) } catch { /* Layout remains usable when storage is blocked. */ }
+    if (toolsPanelOpen) {
+      window.requestAnimationFrame(() => {
+        const canvas = document.querySelector<HTMLElement>('.workspace-canvas')
+        canvas?.scrollTo({ left: canvas.scrollWidth, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      })
+    }
+  }, [toolsPanelOpen])
+
+  useEffect(() => {
+    try { localStorage.setItem('resume-workspace.preview-open', String(previewOpen)) } catch { /* Layout remains usable when storage is blocked. */ }
+  }, [previewOpen])
+
+  useEffect(() => {
+    try { localStorage.setItem('resume-workspace.editor-width', String(editorWidth)) } catch { /* Layout remains usable when storage is blocked. */ }
+  }, [editorWidth])
+
+  useEffect(() => {
+    try { localStorage.setItem('resume-workspace.tools-width', String(toolsWidth)) } catch { /* Layout remains usable when storage is blocked. */ }
+  }, [toolsWidth])
+
+  function resizeEditor(event: ReactPointerEvent<HTMLDivElement>) {
+    const canvas = event.currentTarget.parentElement
+    if (!canvas) return
+    const startX = event.clientX
+    const startWidth = editorWidth
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const move = (pointerEvent: PointerEvent) => {
+      const bounds = canvas.getBoundingClientRect()
+      setEditorWidth(Math.max(360, Math.min(bounds.width - 380, startWidth + pointerEvent.clientX - startX)))
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+  }
+
+  function resizeEditorWithKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const amount = event.shiftKey ? 40 : 16
+    if (event.key === 'ArrowLeft') setEditorWidth(width => Math.max(360, width - amount))
+    else if (event.key === 'ArrowRight') setEditorWidth(width => Math.min(1100, width + amount))
+    else return
+    event.preventDefault()
+  }
+
+  function resizeTools(event: ReactPointerEvent<HTMLDivElement>) {
+    const canvas = event.currentTarget.parentElement
+    if (!canvas) return
+    const startX = event.clientX
+    const startWidth = toolsWidth
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const move = (pointerEvent: PointerEvent) => {
+      setToolsWidth(Math.max(400, Math.min(900, startWidth - pointerEvent.clientX + startX)))
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+  }
+
+  function resizeToolsWithKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const amount = event.shiftKey ? 40 : 16
+    if (event.key === 'ArrowLeft') setToolsWidth(width => Math.min(900, width + amount))
+    else if (event.key === 'ArrowRight') setToolsWidth(width => Math.max(400, width - amount))
+    else return
+    event.preventDefault()
+  }
 
   const head = variants.find(item => item.name === variant)?.head ?? ''
   const signInError = new URLSearchParams(window.location.search).has('authError')
@@ -751,7 +879,7 @@ export default function App() {
     </section>
   </main>
 
-  return <main className="app-shell">
+  return <main className={`app-shell ${project ? 'has-project' : ''}`}>
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark">R</span> RESUME WORKSPACE</a>
       <div className="top-meta"><span className="live-dot" /> {user.email ?? 'SIGNED IN'} <button className="text-button" onClick={signOut} disabled={busy}>Sign out</button></div>
@@ -762,8 +890,38 @@ export default function App() {
     </div>
     {!project && <section className="empty-project"><div className="empty-icon">✳</div><h2>Start with a clean page.</h2><p>Create a resume workspace, then edit, preview, and save versions here.</p><div className="create-row"><input value={projectName} onChange={e => setProjectName(e.target.value)} aria-label="Project name"/><button className="button primary" disabled={busy} onClick={createProject}>Create workspace</button></div></section>}
     {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
-    <section className="history-panel panel ai-chat-panel">
-      <div className="history-title"><div><span className="eyebrow">PRIVATE CHAT · SAVED TO YOUR ACCOUNT</span><h2>AI application assistant</h2></div><button className="button" disabled={busy || aiChatLoading} onClick={createAiChat}>+ New chat</button></div>
+    {project && <>
+      <nav className="toolbar">
+        <div className="variant-control"><span className="toolbar-label">VARIANT</span><select value={variant} onChange={e => setVariant(e.target.value)}>{variants.map(item => <option key={item.name}>{item.name}</option>)}</select><span className="branch-icon">⑂</span></div>
+        <span className="divider" />
+        <div className="variant-create"><input placeholder="New variant name" value={newVariant} onChange={e => setNewVariant(e.target.value)} /><button onClick={createVariant} disabled={busy || !newVariant.trim()}>+ Create variant</button></div>
+        <div className="toolbar-right"><span className="saved-indicator"><i/> {head ? 'Versioned' : 'Unsaved draft'}</span><button className="button compile" onClick={compileSource} disabled={busy}>▻ Compile PDF</button></div>
+      </nav>
+      <div className="panel-mode-controls" role="group" aria-label="Work panel">
+        {workPanelOpen ? <>
+          <span className="toolbar-label">WORK PANEL</span>
+          <button className={`panel-mode-button ${workspaceMode === 'editor' ? 'selected' : ''}`} aria-pressed={workspaceMode === 'editor'} onClick={() => setWorkspaceMode('editor')}>LaTeX</button>
+          <button className={`panel-mode-button ${workspaceMode === 'chat' ? 'selected' : ''}`} aria-pressed={workspaceMode === 'chat'} onClick={() => setWorkspaceMode('chat')}>AI chat</button>
+          <span className="panel-mode-hint">PDF stays open while you switch</span>
+          <button className="text-button panel-close-action" onClick={() => setWorkPanelOpen(false)}>Close work panel</button>
+        </> : <>
+          <button className="button" onClick={() => { setWorkspaceMode('editor'); setWorkPanelOpen(true) }}>+ Add LaTeX panel</button>
+          <button className="button" onClick={() => { setWorkspaceMode('chat'); setWorkPanelOpen(true) }}>+ Add AI chat panel</button>
+        </>}
+        {!previewOpen && <button className="button" onClick={() => setPreviewOpen(true)}>+ Add PDF panel</button>}
+        <button className={`button tools-launch ${toolsPanelOpen ? 'tools-open' : ''}`} aria-pressed={toolsPanelOpen} onClick={() => setToolsPanelOpen(open => !open)}>{toolsPanelOpen ? 'Close tools' : '+ Add tools panel'}</button>
+      </div>
+      <section className={`workspace-canvas ${workPanelOpen && previewOpen ? 'has-split' : workPanelOpen ? 'work-only' : previewOpen ? 'pdf-only' : 'no-main-panel'} ${toolsPanelOpen ? 'has-tools-panel' : ''}`} aria-label="Resume workspace" style={{ '--source-panel-width': `${editorWidth}px`, '--tools-panel-width': `${toolsWidth}px` } as CSSProperties}>
+        {workPanelOpen && <>
+        {workspaceMode === 'editor' ? (
+          <div className="editor-panel panel">
+          <div className="panel-head"><div><span className="file-icon">▤</span><strong>main.tex</strong><span className="file-badge">LaTeX</span></div><div><span className="panel-subtle">{source.length.toLocaleString()} characters</span><button className="panel-close" aria-label="Close LaTeX panel" onClick={() => setWorkPanelOpen(false)}>×</button></div></div>
+          <CodeMirror className="resume-code-editor" value={source} onChange={value => { setSource(value); setAiProposal(null) }} basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true }} />
+          <div className="save-row"><input aria-label="Version message" value={versionMessage} onChange={e => setVersionMessage(e.target.value)} /><button onClick={saveVersion} disabled={busy}>Save version</button></div>
+        </div>
+        ) : (
+          <section className="history-panel panel ai-chat-panel">
+          <div className="history-title"><div><span className="eyebrow">PRIVATE CHAT · SAVED TO YOUR ACCOUNT</span><h2>AI application assistant</h2></div><div><button className="button" disabled={busy || aiChatLoading} onClick={createAiChat}>+ New chat</button><button className="panel-close" aria-label="Close AI chat panel" onClick={() => setWorkPanelOpen(false)}>×</button></div></div>
       <p className="analysis-disclaimer">Chat messages and custom instructions persist across sessions. Your provider key is required for each session and is never saved. The selected provider receives each message and any context you choose to include.</p>
       <div className="ai-chat-settings">
         <label className="dialog-field">Provider<select value={aiProvider} onChange={event => { setAiProvider(event.target.value); setAiApiKey(''); setAiModels([]); setAiCatalogAvailable(null); setAiManualModel(false); setAiModel(''); setAiProposal(null) }}>
@@ -815,7 +973,29 @@ export default function App() {
         </div>
       </div>
     </section>
-    <section className="history-panel panel career-library">
+        )}
+        {previewOpen && <div className="panel-resizer" role="separator" aria-label={`Resize ${workspaceMode === 'editor' ? 'LaTeX' : 'AI chat'} panel`} aria-orientation="vertical" aria-valuemin={360} aria-valuemax={1100} aria-valuenow={Math.round(editorWidth)} tabIndex={0} onPointerDown={resizeEditor} onKeyDown={resizeEditorWithKeys} />}
+        </>}
+        {previewOpen && <div className="preview-panel panel">
+          <div className="panel-head"><div><strong>PDF preview</strong><span className="preview-dot"/></div><div><span className="panel-subtle">A4 · 100%</span><button className="panel-close" aria-label="Close PDF preview panel" onClick={() => setPreviewOpen(false)}>×</button></div></div>
+          {compile?.state === 'SUCCEEDED' ? pdfUrl
+            ? <iframe className="pdf-frame" title="Compiled resume preview" src={pdfUrl} />
+            : <div className="pdf-loading" role="status">Loading your private PDF preview…</div>
+            : <iframe className="text-preview" title="Source preview" srcDoc={previewDocument} />}
+          <div className="compile-status">{compile ? <><span className={compile.state === 'FAILED' ? 'status-bad' : 'status-good'}>● {compile.state}</span><span>{compile.message}</span></> : <><span className="status-good">● READY</span><span>Compile to view your typeset PDF</span></>}</div>
+        </div>}
+        {toolsPanelOpen && (workPanelOpen || previewOpen) && <div className="panel-resizer tools-resizer" role="separator" aria-label="Resize resume tools panel" aria-orientation="vertical" aria-valuemin={400} aria-valuemax={900} aria-valuenow={Math.round(toolsWidth)} tabIndex={0} onPointerDown={resizeTools} onKeyDown={resizeToolsWithKeys} />}
+        {toolsPanelOpen && <section className="tool-drawer panel" aria-label="Resume tools">
+          <div className="panel-head"><div><strong>Resume tools</strong><span className="file-badge">HISTORY · AI · CHECKS</span></div><button className="panel-close" aria-label="Close tools panel" onClick={() => setToolsPanelOpen(false)}>×</button></div>
+          <div className="tool-drawer-content">
+            <nav className="tool-view-nav" aria-label="Resume tools">
+              <button className={toolView === 'history' ? 'selected' : ''} aria-pressed={toolView === 'history'} onClick={() => setToolView('history')}>History</button>
+              <button className={toolView === 'library' ? 'selected' : ''} aria-pressed={toolView === 'library'} onClick={() => setToolView('library')}>Career Library</button>
+              <button className={toolView === 'sharing' ? 'selected' : ''} aria-pressed={toolView === 'sharing'} onClick={() => setToolView('sharing')}>Sharing</button>
+              <button className={toolView === 'tailor' ? 'selected' : ''} aria-pressed={toolView === 'tailor'} onClick={() => setToolView('tailor')}>AI tailoring</button>
+              <button className={toolView === 'analysis' ? 'selected' : ''} aria-pressed={toolView === 'analysis'} onClick={() => setToolView('analysis')}>ATS check</button>
+            </nav>
+    <section className="history-panel panel career-library" hidden={toolView !== 'library'}>
       <div className="history-title"><div><span className="eyebrow">PRIVATE TO YOUR ACCOUNT</span><h2>Career Library</h2></div><span className="history-count">{careerEntries.length} ITEMS</span></div>
       <p className="analysis-disclaimer">Keep reusable details about your experience, skills, education, projects, and achievements. Store only information you’re comfortable keeping in this account.</p>
       <div className="career-library-grid">
@@ -834,29 +1014,7 @@ export default function App() {
         </div>
       </div>
     </section>
-    {project && <>
-      <nav className="toolbar">
-        <div className="variant-control"><span className="toolbar-label">VARIANT</span><select value={variant} onChange={e => setVariant(e.target.value)}>{variants.map(item => <option key={item.name}>{item.name}</option>)}</select><span className="branch-icon">⑂</span></div>
-        <span className="divider" />
-        <div className="variant-create"><input placeholder="New variant name" value={newVariant} onChange={e => setNewVariant(e.target.value)} /><button onClick={createVariant} disabled={busy || !newVariant.trim()}>+ Create variant</button></div>
-        <div className="toolbar-right"><span className="saved-indicator"><i/> {head ? 'Versioned' : 'Unsaved draft'}</span><button className="button compile" onClick={compileSource} disabled={busy}>▻ Compile PDF</button></div>
-      </nav>
-      <section className="editor-grid">
-        <div className="editor-panel panel">
-          <div className="panel-head"><div><span className="file-icon">▤</span><strong>main.tex</strong><span className="file-badge">LaTeX</span></div><span className="panel-subtle">{source.length.toLocaleString()} characters</span></div>
-          <CodeMirror value={source} height="580px" theme={oneDark} onChange={value => { setSource(value); setAiProposal(null) }} basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true }} />
-          <div className="save-row"><input aria-label="Version message" value={versionMessage} onChange={e => setVersionMessage(e.target.value)} /><button onClick={saveVersion} disabled={busy}>Save version</button></div>
-        </div>
-        <div className="preview-panel panel">
-          <div className="panel-head"><div><strong>Live preview</strong><span className="preview-dot"/></div><span className="panel-subtle">A4 · 100%</span></div>
-          {compile?.state === 'SUCCEEDED' ? pdfUrl
-            ? <iframe className="pdf-frame" title="Compiled resume preview" src={pdfUrl} />
-            : <div className="pdf-loading" role="status">Loading your private PDF preview…</div>
-            : <iframe className="text-preview" title="Source preview" srcDoc={previewDocument} />}
-          <div className="compile-status">{compile ? <><span className={compile.state === 'FAILED' ? 'status-bad' : 'status-good'}>● {compile.state}</span><span>{compile.message}</span></> : <><span className="status-good">● READY</span><span>Compile to view your typeset PDF</span></>}</div>
-        </div>
-      </section>
-      <section className="history-panel panel">
+      <section className="history-panel panel" hidden={toolView !== 'history'}>
         <div className="history-title"><div><span className="eyebrow">YOUR PROGRESS</span><h2>Version history</h2></div><div className="history-actions">{variants.length > 1 && <button className="button" disabled={busy} onClick={beginMerge}>Merge variants</button>}<span className="history-count">{versions.length} SAVED</span></div></div>
         {versions.length >= 2 && <div className="compare-tools">
           <div className="compare-selects">
@@ -888,11 +1046,11 @@ export default function App() {
           <button className="text-button" onClick={() => restore(item)}>Restore</button>
         </article>)}</div> : <p className="history-empty">Your saved versions will appear here.</p>}
       </section>
-      {shareLinks.length > 0 && <section className="history-panel panel share-list"><div className="history-title"><div><span className="eyebrow">REVIEWER ACCESS</span><h2>Active share links</h2></div></div>
-        {shareLinks.map(link => <div className="share-row" key={link.id}><span><strong>{versions.find(v => v.id === link.versionId)?.message ?? 'Saved version'}</strong><small>Expires {new Date(link.expiresAt).toLocaleString()} · {link.viewCount} views</small></span><button className="text-button" disabled={busy} onClick={() => revokeShare(link.id)}>Revoke link</button></div>)}
-        <p className="analysis-disclaimer">Views count valid link opens, including repeat visits and automated previews. They are not unique visitors.</p>
-      </section>}
-      <section className="history-panel panel ai-panel">
+      <section className="history-panel panel share-list" hidden={toolView !== 'sharing'}><div className="history-title"><div><span className="eyebrow">REVIEWER ACCESS</span><h2>Active share links</h2></div></div>
+        {shareLinks.length ? shareLinks.map(link => <div className="share-row" key={link.id}><span><strong>{versions.find(v => v.id === link.versionId)?.message ?? 'Saved version'}</strong><small>Expires {new Date(link.expiresAt).toLocaleString()} · {link.viewCount} views</small></span><button className="text-button" disabled={busy} onClick={() => revokeShare(link.id)}>Revoke link</button></div>) : <p className="history-empty">No active share links. Open History and choose Share on a saved version to create one.</p>}
+        {shareLinks.length > 0 && <p className="analysis-disclaimer">Views count valid link opens, including repeat visits and automated previews. They are not unique visitors.</p>}
+      </section>
+      <section className="history-panel panel ai-panel" hidden={toolView !== 'tailor'}>
         <div className="history-title"><div><span className="eyebrow">BRING YOUR OWN KEY</span><h2>Tailor a variant with AI</h2></div></div>
         <p className="analysis-disclaimer">Your resume and job description are sent to the selected AI provider for this request. Resume Workspace does not save your key. Review the generated diff carefully; the AI can make mistakes or suggest unsupported claims. Only enter a key on localhost or an HTTPS deployment.</p>
         <div className="ai-controls">
@@ -920,7 +1078,7 @@ export default function App() {
           <button className="button primary" disabled={busy || !aiVariantName.trim() || !aiProposal.diff.trim()} onClick={saveAiProposal}>Create variant and save proposal</button>
         </div>}
       </section>
-      <section className="analysis-panel panel">
+      <section className="analysis-panel panel" hidden={toolView !== 'analysis'}>
         <div className="history-title"><div><span className="eyebrow">READ-ONLY CHECKS</span><h2>ATS readiness (approximate)</h2></div><button className="button" disabled={busy} onClick={analyzeResume}>Analyze current draft</button></div>
         <p className="analysis-disclaimer">These checks flag common readability and parsing concerns. They do not predict a specific employer’s ATS result or rank your application.</p>
         {analysis && <div className="analysis-results">
@@ -930,6 +1088,10 @@ export default function App() {
           </div>}
         </div>}
       </section>
+          </div>
+        </section>}
+      </section>
+
       {applySource && <div className="dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setApplySource(null) }}>
         <section className="apply-dialog" role="dialog" aria-modal="true" aria-labelledby="apply-dialog-title">
           <div className="dialog-heading"><div><span className="eyebrow">REVIEW BEFORE SAVING</span><h2 id="apply-dialog-title">Use a saved change elsewhere</h2></div>
