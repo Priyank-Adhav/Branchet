@@ -2,6 +2,7 @@ package dev.resumegit.workspace.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -28,6 +29,9 @@ class WebSecurityConfigurationTest {
 
     @MockitoBean
     private AppUserService users;
+
+    @MockitoBean
+    private MeterRegistry meters;
 
     @Test
     void protectedApiReturns401ForAnUnauthenticatedRequest() throws Exception {
