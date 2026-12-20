@@ -14,16 +14,22 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.util.List;
 import java.util.UUID;
+import dev.resumegit.workspace.sharing.ShareLink;
+import dev.resumegit.workspace.sharing.ShareLinkCreated;
+import dev.resumegit.workspace.sharing.ShareLinkService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 @RestController
 @RequestMapping("/api/projects")
 public class ProjectController {
     private final ProjectService projects;
     private final GitVersionStore versions;
+    private final ShareLinkService shares;
 
-    public ProjectController(ProjectService projects, GitVersionStore versions) {
+    public ProjectController(ProjectService projects, GitVersionStore versions, ShareLinkService shares) {
         this.projects = projects;
         this.versions = versions;
+        this.shares = shares;
     }
 
     @PostMapping
@@ -127,8 +133,28 @@ public class ProjectController {
         return versions.restore(projectId, request.branch(), versionId, request.idempotencyKey(), request.expectedHead());
     }
 
+    @GetMapping("/{projectId}/shares")
+    public List<ShareLink> shareLinks(@PathVariable UUID projectId, @AuthenticationPrincipal OidcUser user) {
+        return shares.list(projectId, user.getSubject());
+    }
+
+    @PostMapping("/{projectId}/shares")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ShareLinkCreated createShare(@PathVariable UUID projectId, @RequestBody CreateShareRequest request,
+                                        @AuthenticationPrincipal OidcUser user) {
+        return shares.create(projectId, request.versionId(), request.compileId(), request.expiresInDays(), user.getSubject());
+    }
+
+    @DeleteMapping("/{projectId}/shares/{shareId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeShare(@PathVariable UUID projectId, @PathVariable UUID shareId,
+                            @AuthenticationPrincipal OidcUser user) {
+        shares.revoke(projectId, shareId, user.getSubject());
+    }
+
     public record CreateProjectRequest(String name) { }
     public record RestoreVersionRequest(String branch, String idempotencyKey, String expectedHead) { }
     public record CreateVariantRequest(String name, String fromVariant, String expectedHead) { }
+    public record CreateShareRequest(String versionId, UUID compileId, int expiresInDays) { }
     public record Variant(String name, String head, boolean isDefault) { }
 }

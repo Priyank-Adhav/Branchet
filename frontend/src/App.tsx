@@ -27,6 +27,7 @@ type Version = { id: string; branch: string; message: string; createdAt: string;
 type Variant = { name: string; head: string; default: boolean }
 type Compile = { id: string; state: string; message: string }
 type UserProfile = { email: string | null; displayName: string | null }
+type ShareLink = { id: string; versionId: string; createdAt: string; expiresAt: string; viewCount: number }
 type CsrfResponse = { token: string; headerName: string }
 type ApplyPreview = {
   sourceVersionId: string
@@ -104,6 +105,10 @@ export default function App() {
   const [versionMessage, setVersionMessage] = useState('Updated resume')
   const [jobDescription, setJobDescription] = useState('')
   const [analysis, setAnalysis] = useState<AnalysisReport | null>(null)
+  const shareToken = new URLSearchParams(window.location.search).get('share')
+  const [shareLinks, setShareLinks] = useState<ShareLink[]>([])
+  const [shareDialog, setShareDialog] = useState(false)
+  const [createdShareUrl, setCreatedShareUrl] = useState('')
   const [newVariant, setNewVariant] = useState('')
   const [compile, setCompile] = useState<Compile | null>(null)
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
@@ -137,6 +142,10 @@ export default function App() {
 
   useEffect(() => {
     async function loadSession() {
+      if (shareToken) {
+        window.location.replace(`${API}/api/shared/${encodeURIComponent(shareToken)}`)
+        return
+      }
       try {
         const csrf = await api<CsrfResponse>('/api/auth/csrf')
         csrfState.token = csrf.token
@@ -155,6 +164,10 @@ export default function App() {
     loadSession()
   }, [])
   useEffect(() => { if (project) refreshProject(project, variant).catch(e => setError(e.message)) }, [project?.id, variant])
+  useEffect(() => {
+    if (!project || shareToken) return
+    api<ShareLink[]>(`/api/projects/${project.id}/shares`).then(setShareLinks).catch(e => setError(e.message))
+  }, [project?.id, shareToken])
   useEffect(() => {
     if (versions.length >= 2) {
       setCompareBefore(versions[1].id)
@@ -431,6 +444,35 @@ export default function App() {
     })
   }
 
+  async function createShare(version: Version) {
+    if (!project) return
+    await action(async () => {
+      let compile = await api<Compile>('/api/compiles', {
+        method: 'POST', body: JSON.stringify({ source: version.content, engine: 'PDFLATEX' }),
+      })
+      for (let attempt = 0; attempt < 180 && !['SUCCEEDED', 'FAILED', 'TIMED_OUT'].includes(compile.state); attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 1000))
+        compile = await api<Compile>(`/api/compiles/${compile.id}`)
+      }
+      if (compile.state !== 'SUCCEEDED') throw new Error(compile.message || 'The saved version could not be compiled for sharing.')
+      const created = await api<{ id: string; token: string; versionId: string; expiresAt: string }>(`/api/projects/${project.id}/shares`, {
+        method: 'POST', body: JSON.stringify({ versionId: version.id, compileId: compile.id, expiresInDays: 7 }),
+      })
+      setCreatedShareUrl(`${API}/api/shared/${encodeURIComponent(created.token)}`)
+      setShareDialog(true)
+      setShareLinks(await api<ShareLink[]>(`/api/projects/${project.id}/shares`))
+    })
+  }
+
+  async function revokeShare(id: string) {
+    if (!project) return
+    await action(async () => {
+      await api<void>(`/api/projects/${project.id}/shares/${id}`, { method: 'DELETE' })
+      setShareLinks(await api<ShareLink[]>(`/api/projects/${project.id}/shares`))
+    })
+  }
+
+  if (shareToken) return null
   if (authLoading) return <main className="app-shell"><section className="empty-project"><h2>Checking your session…</h2></section></main>
   if (!user) return <main className="app-shell login-shell">
     <header className="topbar"><a className="brand" href="#"><span className="brand-mark">R</span> RESUME WORKSPACE</a></header>
@@ -502,12 +544,17 @@ export default function App() {
           <span className={`timeline-dot ${index === 0 ? 'current' : ''}`} />
           <div className="version-main"><strong>{item.message}</strong><span>{new Date(item.createdAt).toLocaleString()}</span></div>
           <button className="text-button" onClick={() => setSource(item.content)}>Open</button>
+          <button className="text-button" disabled={busy} onClick={() => createShare(item)}>Share with reviewer</button>
           <button className="text-button" disabled={busy || !variants.some(candidate => candidate.name !== item.branch)}
             title={variants.some(candidate => candidate.name !== item.branch) ? 'Preview this change in another variant' : 'Create another variant first'}
             onClick={() => beginApply(item)}>Use in another variant</button>
           <button className="text-button" onClick={() => restore(item)}>Restore</button>
         </article>)}</div> : <p className="history-empty">Your saved versions will appear here.</p>}
       </section>
+      {shareLinks.length > 0 && <section className="history-panel panel share-list"><div className="history-title"><div><span className="eyebrow">REVIEWER ACCESS</span><h2>Active share links</h2></div></div>
+        {shareLinks.map(link => <div className="share-row" key={link.id}><span><strong>{versions.find(v => v.id === link.versionId)?.message ?? 'Saved version'}</strong><small>Expires {new Date(link.expiresAt).toLocaleString()} · {link.viewCount} views</small></span><button className="text-button" disabled={busy} onClick={() => revokeShare(link.id)}>Revoke link</button></div>)}
+        <p className="analysis-disclaimer">Views count valid link opens, including repeat visits and automated previews. They are not unique visitors.</p>
+      </section>}
       <section className="analysis-panel panel">
         <div className="history-title"><div><span className="eyebrow">READ-ONLY CHECKS</span><h2>ATS readiness (approximate)</h2></div><button className="button" disabled={busy} onClick={analyzeResume}>Analyze current draft</button></div>
         <p className="analysis-disclaimer">These checks flag common readability and parsing concerns. They do not predict a specific employer’s ATS result or rank your application.</p>
@@ -590,6 +637,12 @@ export default function App() {
           <div className="dialog-actions"><button className="button" onClick={() => setMergeOpen(false)}>Cancel</button>
             {mergePreview?.canMerge && <button className="button primary" disabled={busy || !mergeMessage.trim()} onClick={confirmMerge}>Save combined version</button>}
           </div>
+        </section>
+      </div>}
+      {shareDialog && <div className="dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShareDialog(false) }}>
+        <section className="apply-dialog share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-dialog-title"><div className="dialog-heading"><div><span className="eyebrow">READ-ONLY REVIEW</span><h2 id="share-dialog-title">Share this saved version</h2></div><button className="text-button dialog-close" aria-label="Close" onClick={() => setShareDialog(false)}>×</button></div>
+          <p>This link expires in 7 days and opens one saved PDF in the browser’s PDF viewer. Revoke it from Active share links.</p><label className="dialog-field">Reviewer link<input readOnly value={createdShareUrl} onFocus={event => event.currentTarget.select()} /></label>
+          <div className="dialog-actions"><button className="button" onClick={() => navigator.clipboard.writeText(createdShareUrl)}>Copy link</button><button className="button primary" onClick={() => setShareDialog(false)}>Done</button></div>
         </section>
       </div>}
       <footer className="workspace-footer"><span>BUILT FOR THE NEXT CHAPTER <b>✳</b></span><span>{projects.length} WORKSPACE{projects.length === 1 ? '' : 'S'}</span></footer>
