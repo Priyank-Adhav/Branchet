@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light;
+  --sidebar: #202a29;
+  --canvas: #f1f2ed;
+  --paper: #f8f7f2;
+  --ink: #222b29;
+  --ink-inverse: #f6f3ec;
+  --muted: #66716c;
+  --quiet: #8b938c;
+  --line: #dedfd8;
+  --accent: #bd7953;
+  --accent-deep: #8e5235;
+  --font-body: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  font-family: var(--font-body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100%; min-width: 320px; min-height: 100%; margin: 0; }
+body { min-height: 100dvh; }
+button, input, textarea, select { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+::selection { background: #d8aa8e; color: #202a29; }

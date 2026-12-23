@@ -1,12 +1,13 @@
 # Resume Workspace
 
-A small React and Spring Boot prototype for a Git-backed LaTeX resume editor. It supports Google sign-in, private projects, saved versions, variants, version comparison, applying a saved change to another variant, preview-first variant merges, approximate ATS checks, job-description matching, and review-only AI tailoring with a user-provided provider key. Compile jobs go through Kafka to a separate worker that compiles each job in a fresh gVisor-backed container.
+A small Angular and Spring Boot prototype for a Git-backed LaTeX resume editor. The Angular application is in frontend/; the previous React application is retained in frontend-react/ for reference and local comparison. The backend supports Google sign-in, private projects, saved versions, variants, version comparison, applying a saved change to another variant, preview-first variant merges, approximate ATS checks, job-description matching, and review-only AI tailoring with a user-provided provider key. Compile jobs go through Kafka to a separate worker that compiles each job in a fresh gVisor-backed container.
 
 Cloud deployment is intentionally deferred while hosting options are being considered.
 
 ## Requirements
 
 - Java 21 and Maven 3.9+ to run the API and checks directly
+- Node.js 22.12+ or 24+ to run the Angular frontend directly
 - Docker with the Compose plugin to run the full local stack
 
 ## Prepare the compiler sandbox
@@ -52,7 +53,7 @@ GOOGLE_CLIENT_ID=your-client-id
 GOOGLE_CLIENT_SECRET=your-client-secret
 ```
 
-The OAuth consent screen may need your Google account added as a test user while the app is in testing mode. For a public HTTPS deployment, set `SESSION_COOKIE_SECURE=true` and update `FRONTEND_URL` and `FRONTEND_ORIGINS` to the HTTPS site origin.
+The OAuth consent screen may need your Google account added as a test user while the app is in testing mode. Angular is the default sign-in return destination (http://localhost:4200). To test the retained React app, set `FRONTEND_URL=http://localhost:5173` before starting Compose. `FRONTEND_ORIGINS` allows both local app origins by default. For a public HTTPS deployment, set `SESSION_COOKIE_SECURE=true` and update `FRONTEND_URL` and `FRONTEND_ORIGINS` to the HTTPS site origin.
 
 ```sh
 docker compose up --build
@@ -71,7 +72,8 @@ You can check the runtime with `docker info --format '{{json .Runtimes}}'`; it s
 The first run downloads container images and Maven dependencies. Services bind to localhost only:
 
 - API health: <http://localhost:8080/actuator/health>
-- Editor: <http://localhost:5173>
+- Angular app: <http://localhost:4200>
+- Retained React app: <http://localhost:5173>
 - Compile API: `POST /api/compiles`, `GET /api/compiles/{id}`, and `GET /api/compiles/{id}/pdf`
 - Health: <http://localhost:8080/actuator/health>
 - Prometheus metrics: <http://localhost:8080/actuator/prometheus>

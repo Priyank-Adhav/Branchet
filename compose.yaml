@@ -2,14 +2,26 @@ name: resume-workspace
 
 services:
   frontend:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    command: sh -c "npm ci && npm start -- --host 0.0.0.0 --port 4200"
+    ports:
+      - "127.0.0.1:4200:4200"
+    volumes:
+      - ./frontend:/workspace
+      - angular_node_modules:/workspace/node_modules
+    depends_on:
+      - core-api
+
+  frontend-react:
+    image: node:24-alpine
+    working_dir: /workspace
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
     ports:
       - "127.0.0.1:5173:5173"
     volumes:
-      - ./frontend:/workspace
-      - frontend_node_modules:/workspace/node_modules
+      - ./frontend-react:/workspace
+      - react_node_modules:/workspace/node_modules
     depends_on:
       - core-api
 
@@ -38,8 +50,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local-dev-client-id}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-local-dev-client-secret}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
-      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200,http://localhost:5173,http://127.0.0.1:5173}
       GIT_REPOSITORIES_DIRECTORY: /data/repositories
       COMPILE_INPUT_DIRECTORY: /compile-data/input
       COMPILE_OUTPUT_DIRECTORY: /compile-data/output
@@ -166,4 +178,5 @@ volumes:
   grafana_data:
   compile_data:
   git_repositories:
-  frontend_node_modules:
+  angular_node_modules:
+  react_node_modules:

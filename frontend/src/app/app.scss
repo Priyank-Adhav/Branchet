@@ -1,0 +1,5 @@
+:host { display: block; min-height: 100%; }
+.session-loading { display: flex; min-height: 100dvh; align-items: center; justify-content: center; gap: 11px; background: var(--canvas); color: var(--muted); font-size: 12px; }
+.loading-mark { display: flex; height: 18px; align-items: end; gap: 3px; padding: 2px; }.loading-mark span { width: 3px; border-radius: 2px; background: var(--accent); animation: settle .85s ease-in-out infinite alternate; }.loading-mark span:nth-child(1) { height: 7px; }.loading-mark span:nth-child(2) { height: 11px; animation-delay: .16s; }.loading-mark span:nth-child(3) { height: 15px; animation-delay: .32s; }
+@keyframes settle { to { height: 5px; opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .loading-mark span { animation: none; } }
