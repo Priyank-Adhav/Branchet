@@ -25,11 +25,14 @@ public class ProjectController {
     private final ProjectService projects;
     private final GitVersionStore versions;
     private final ShareLinkService shares;
+    private final ProjectPreferenceStore preferences;
 
-    public ProjectController(ProjectService projects, GitVersionStore versions, ShareLinkService shares) {
+    public ProjectController(ProjectService projects, GitVersionStore versions, ShareLinkService shares,
+                             ProjectPreferenceStore preferences) {
         this.projects = projects;
         this.versions = versions;
         this.shares = shares;
+        this.preferences = preferences;
     }
 
     @PostMapping
@@ -55,6 +58,18 @@ public class ProjectController {
         return versions.branches(projectId).stream()
                 .map(name -> new Variant(name, versions.head(projectId, name), name.equals(project.defaultBranch())))
                 .toList();
+    }
+
+    @GetMapping("/{projectId}/preference")
+    public ProjectPreference preference(@PathVariable UUID projectId, @AuthenticationPrincipal OidcUser user) {
+        return new ProjectPreference(preferences.lastVariant(projectId, user.getSubject()).orElse(null));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/{projectId}/preference")
+    public ProjectPreference rememberPreference(@PathVariable UUID projectId,
+                                                @RequestBody RememberProjectPreference request,
+                                                @AuthenticationPrincipal OidcUser user) {
+        return new ProjectPreference(preferences.rememberVariant(projectId, request.lastVariant(), user.getSubject()));
     }
 
     @PostMapping("/{projectId}/variants")
@@ -145,6 +160,12 @@ public class ProjectController {
         return shares.create(projectId, request.versionId(), request.compileId(), request.expiresInDays(), user.getSubject());
     }
 
+    @PostMapping("/{projectId}/shares/{shareId}/refresh")
+    public RefreshedShareLink refreshShare(@PathVariable UUID projectId, @PathVariable UUID shareId,
+                                           @AuthenticationPrincipal OidcUser user) {
+        return new RefreshedShareLink(shares.refreshToken(projectId, shareId, user.getSubject()));
+    }
+
     @DeleteMapping("/{projectId}/shares/{shareId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeShare(@PathVariable UUID projectId, @PathVariable UUID shareId,
@@ -156,5 +177,8 @@ public class ProjectController {
     public record RestoreVersionRequest(String branch, String idempotencyKey, String expectedHead) { }
     public record CreateVariantRequest(String name, String fromVariant, String expectedHead) { }
     public record CreateShareRequest(String versionId, UUID compileId, int expiresInDays) { }
+    public record RememberProjectPreference(String lastVariant) { }
+    public record ProjectPreference(String lastVariant) { }
+    public record RefreshedShareLink(String token) { }
     public record Variant(String name, String head, boolean isDefault) { }
 }

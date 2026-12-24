@@ -26,11 +26,13 @@ public class ShareLinkService {
     private final GitVersionStore versions;
     private final AppUserService users;
     private final CompileJobOwnerStore compileOwners;
+    private final ShareTokenCipher tokenCipher;
     private final SecureRandom random = new SecureRandom();
 
     public ShareLinkService(JdbcTemplate jdbc, ProjectService projects, GitVersionStore versions, AppUserService users,
-                            CompileJobOwnerStore compileOwners) {
-        this.jdbc = jdbc; this.projects = projects; this.versions = versions; this.users = users; this.compileOwners = compileOwners;
+                            CompileJobOwnerStore compileOwners, ShareTokenCipher tokenCipher) {
+        this.jdbc = jdbc; this.projects = projects; this.versions = versions; this.users = users;
+        this.compileOwners = compileOwners; this.tokenCipher = tokenCipher;
     }
 
     public ShareLinkCreated create(UUID projectId, String versionId, UUID compileId, int expiresInDays, String subject) {
@@ -43,17 +45,29 @@ public class ShareLinkService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(entropy);
         UUID id = UUID.randomUUID();
         Instant expires = Instant.now().plus(expiresInDays, ChronoUnit.DAYS);
-        jdbc.update("INSERT INTO resume_share_links (id, project_id, version_id, compile_id, owner_id, token_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, projectId, version.id(), compileId, ownerId, hash(token), java.sql.Timestamp.from(expires));
+        jdbc.update("INSERT INTO resume_share_links (id, project_id, version_id, compile_id, owner_id, token_hash, token_ciphertext, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, projectId, version.id(), compileId, ownerId, hash(token), tokenCipher.encrypt(token), java.sql.Timestamp.from(expires));
         return new ShareLinkCreated(id, token, version.id(), expires);
     }
 
     public List<ShareLink> list(UUID projectId, String subject) {
         projects.get(projectId, subject);
         UUID ownerId = users.requireGoogleUser(subject).id();
-        return jdbc.query("SELECT id, version_id, created_at, expires_at, view_count FROM resume_share_links WHERE project_id = ? AND owner_id = ? AND compile_id IS NOT NULL AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC",
+        return jdbc.query("SELECT id, version_id, created_at, expires_at, view_count, token_ciphertext FROM resume_share_links WHERE project_id = ? AND owner_id = ? AND compile_id IS NOT NULL AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC",
                 (rs, row) -> new ShareLink(rs.getObject("id", UUID.class), rs.getString("version_id"),
-                        rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("expires_at").toInstant(), rs.getLong("view_count")), projectId, ownerId);
+                        rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("expires_at").toInstant(),
+                        rs.getLong("view_count"), recoverToken(rs.getBytes("token_ciphertext"))), projectId, ownerId);
+    }
+
+    public String refreshToken(UUID projectId, UUID shareId, String subject) {
+        projects.get(projectId, subject);
+        UUID ownerId = users.requireGoogleUser(subject).id();
+        byte[] entropy = new byte[32]; random.nextBytes(entropy);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(entropy);
+        int updated = jdbc.update("UPDATE resume_share_links SET token_hash = ?, token_ciphertext = ? WHERE id = ? AND project_id = ? AND owner_id = ? AND revoked_at IS NULL AND expires_at > now()",
+                hash(token), tokenCipher.encrypt(token), shareId, projectId, ownerId);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Active share link not found.");
+        return token;
     }
 
     public void revoke(UUID projectId, UUID shareId, String subject) {
@@ -75,5 +89,14 @@ public class ShareLinkService {
     private static String hash(String token) {
         try { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
         catch (Exception impossible) { throw new IllegalStateException("SHA-256 is unavailable.", impossible); }
+    }
+
+    private String recoverToken(byte[] ciphertext) {
+        try {
+            return tokenCipher.decrypt(ciphertext);
+        } catch (IllegalStateException unavailable) {
+            // Keep the active link manageable: the owner can replace and copy it if its old key is unavailable.
+            return null;
+        }
     }
 }
