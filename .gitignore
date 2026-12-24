@@ -7,5 +7,6 @@ dist/
 *.iml
 .DS_Store
 .env
+.env.production
 *.log
 

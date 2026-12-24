@@ -1,0 +1,5 @@
+{$API_HOST} {
+	@actuator path /actuator /actuator/*
+	respond @actuator "Not found" 404
+	reverse_proxy core-api:8080
+}

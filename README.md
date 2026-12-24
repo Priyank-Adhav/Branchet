@@ -84,6 +84,28 @@ The first run downloads container images and Maven dependencies. Services bind t
 Project and compile APIs require a signed-in Google account. The API stores a stable Google subject ID and profile display fields, never the Google password or OAuth client secret. Project records and compile-job records are scoped to the signed-in account.
 - Kafka: `localhost:9094`
 
+## Deploy the API on one EC2 instance
+
+`compose.production.yaml` is separate from the local development Compose file. It runs Caddy, the API, PostgreSQL, Kafka, and the compile worker. Only Caddy publishes ports; PostgreSQL and Kafka stay on the private Compose network. The worker connects to a separate rootless Docker daemon, never the rootful daemon used to run this stack.
+
+On the EC2 host, keep the rootless Docker user service enabled across logout and reboot, then verify `docker context show` is `rootless` and `docker info --format '{{json .Runtimes}}'` includes `runsc`. Build the TeX image with that rootless Docker context so it is available to the compiler daemon:
+
+```sh
+docker build -f infra/latex/Dockerfile -t resume-texlive-sandbox:production infra/latex
+```
+
+Copy `.env.production.example` to `.env.production`, set the API host to the EC2 public DNS name, and replace every example secret. Set `ROOTLESS_DOCKER_SOCKET` to the rootless daemon socket and `ROOTLESS_DOCKER_GID` to the socket's group ID (`stat -c '%g' /run/user/1000/docker.sock`). Keep `.env.production` readable only by the deployment user. Add `https://<API_HOST>/login/oauth2/code/google` as the Google OAuth authorized redirect URI. Allow inbound TCP 80 and 443 in the EC2 security group; keep SSH restricted to your own IP and do not open 8080, 5432, or Kafka ports.
+
+Start the production stack with the rootful Docker CLI. The compiler image build above must use the rootless Docker CLI; the application stack uses rootful Docker but does not mount its socket into the worker:
+
+```sh
+sudo docker compose -f compose.production.yaml --env-file .env.production up --build -d
+sudo docker compose -f compose.production.yaml --env-file .env.production ps
+sudo docker compose -f compose.production.yaml --env-file .env.production logs --tail=100 caddy core-api compile-worker
+```
+
+Caddy obtains and renews the HTTPS certificate for `API_HOST` and proxies requests to the API. The production profile sets secure cross-site session cookies for the Vercel frontend. Compiler containers still have no network and use gVisor, but the rootless Docker service has aggregate resource limits rather than per-job CPU/memory limits; keep compile concurrency at one and retain the wall-clock timeout. Do not mount the rootful Docker socket into any application container.
+
 ## Local load test
 
 The k6 script runs 12 compile jobs and 6 sequential version-save attempts against a local signed-in account by default. `COMPILE_ITERATIONS` can lower compile submissions when fewer than 12 remain in the hourly quota. It uses a chosen workspace/variant, so use a disposable local workspace with fewer than 90 saved versions. The compile workload stays below the default 20-per-hour limit. Install k6 separately; it is not a runtime dependency.

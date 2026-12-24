@@ -1,0 +1,156 @@
+name: branchet
+
+services:
+  core-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: branchet-core-api:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=10001,gid=10001
+    environment:
+      JAVA_TOOL_OPTIONS: -Duser.home=/tmp
+      SPRING_PROFILES_ACTIVE: api
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DATABASE_URL: jdbc:postgresql://postgres:5432/branchet
+      DATABASE_USER: branchet
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID in .env.production}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET in .env.production}
+      SESSION_COOKIE_SECURE: "true"
+      SESSION_COOKIE_SAME_SITE: none
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL in .env.production}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?Set FRONTEND_ORIGINS in .env.production}
+      GIT_REPOSITORIES_DIRECTORY: /data/repositories
+      COMPILE_INPUT_DIRECTORY: /compile-data/input
+      COMPILE_OUTPUT_DIRECTORY: /compile-data/output
+      COMPILE_RUNTIME: runsc
+      COMPILE_IMAGE: resume-texlive-sandbox:production
+      COMPILE_MAX_PER_USER_PER_HOUR: ${COMPILE_MAX_PER_USER_PER_HOUR:-20}
+      COMPILE_MAX_SOURCE_BYTES: ${COMPILE_MAX_SOURCE_BYTES:-131072}
+      COMPILE_RETAIN_ALL_PREVIEWS: ${COMPILE_RETAIN_ALL_PREVIEWS:-false}
+      SHARE_LINK_ENCRYPTION_SECRET: ${SHARE_LINK_ENCRYPTION_SECRET:?Set SHARE_LINK_ENCRYPTION_SECRET in .env.production}
+      MAX_PROJECTS_PER_USER: ${MAX_PROJECTS_PER_USER:-10}
+      MAX_VARIANTS_PER_PROJECT: ${MAX_VARIANTS_PER_PROJECT:-10}
+      MAX_VERSIONS_PER_PROJECT: ${MAX_VERSIONS_PER_PROJECT:-100}
+    volumes:
+      - compile_data:/compile-data
+      - git_repositories:/data/repositories
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  compile-worker:
+    image: branchet-core-api:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 768m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=10001,gid=10001
+    group_add:
+      - ${ROOTLESS_DOCKER_GID:?Set ROOTLESS_DOCKER_GID to the rootless socket group ID}
+    environment:
+      JAVA_TOOL_OPTIONS: -Duser.home=/tmp
+      SPRING_PROFILES_ACTIVE: worker
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DATABASE_URL: jdbc:postgresql://postgres:5432/branchet
+      DATABASE_USER: branchet
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      COMPILE_INPUT_DIRECTORY: /compile-data/input
+      COMPILE_OUTPUT_DIRECTORY: /compile-data/output
+      COMPILE_RUNTIME: runsc
+      COMPILE_IMAGE: resume-texlive-sandbox:production
+      COMPILE_WORKER_CONCURRENCY: 1
+      DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      - compile_data:/compile-data
+      - ${ROOTLESS_DOCKER_SOCKET:?Set ROOTLESS_DOCKER_SOCKET to the rootless Docker socket}:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: branchet
+      POSTGRES_USER: branchet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U branchet -d branchet]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  kafka:
+    image: apache/kafka:4.2.2
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD-SHELL, /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    environment:
+      API_HOST: ${API_HOST:?Set API_HOST in .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - core-api
+
+volumes:
+  postgres_data:
+  kafka_data:
+  compile_data:
+  git_repositories:
+  caddy_data:
+  caddy_config:
