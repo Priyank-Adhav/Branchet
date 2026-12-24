@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" role="img" aria-labelledby="title desc">
+  <title id="title">Asynchronous PDF compilation</title>
+  <desc id="desc">The API queues a job through Kafka. The worker launches TeX Live in gVisor and sends a result through Kafka. Source files and PDFs move through a shared volume.</desc>
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="1" fill="#416253" opacity=".55"/>
+    </pattern>
+    <marker id="out" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0 0 6 3 0 6Z" fill="#c4ee78"/>
+    </marker>
+    <marker id="back" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0 0 6 3 0 6Z" fill="#86dcd4"/>
+    </marker>
+  </defs>
+  <rect width="880" height="240" rx="18" fill="#12291f"/>
+  <rect width="880" height="240" rx="18" fill="url(#dots)"/>
+  <g fill="none" stroke-width="2.5">
+    <path d="M151 78H473" stroke="#c4ee78" marker-end="url(#out)"/>
+    <path d="M611 78H700" stroke="#c4ee78" marker-end="url(#out)"/>
+    <path d="M476 132H154" stroke="#86dcd4" marker-end="url(#back)"/>
+    <path d="M703 132H614" stroke="#86dcd4" marker-end="url(#back)"/>
+    <path d="M90 153V190Q90 207 107 207H528Q545 207 545 190V153" stroke="#91ad9e" stroke-dasharray="5 5"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-size="16">
+    <rect x="29" y="57" width="122" height="96" rx="12" fill="#c4ee78"/>
+    <rect x="476" y="57" width="135" height="96" rx="12" fill="#86dcd4"/>
+    <rect x="703" y="33" width="150" height="144" rx="14" fill="#1a372b" stroke="#86dcd4" stroke-dasharray="5 5"/>
+    <rect x="179" y="190" width="277" height="34" rx="17" fill="#254938"/>
+    <g fill="#f5faf5" font-size="20" font-weight="bold">
+      <text x="90" y="112" fill="#12291f">API</text>
+      <text x="314" y="112">Apache Kafka</text>
+      <text x="544" y="112" fill="#12291f">Worker</text>
+      <text x="778" y="105">TeX Live</text>
+    </g>
+    <g fill="#c4ee78">
+      <text x="314" y="62">Compile request</text>
+      <text x="657" y="62">LaTeX</text>
+    </g>
+    <g fill="#86dcd4">
+      <text x="314" y="158">Job status</text>
+      <text x="657" y="158">PDF</text>
+    </g>
+    <g fill="#d6e9dc">
+      <text x="778" y="66">gVisor</text>
+      <text x="778" y="145">No network</text>
+      <text x="318" y="213">Shared volume · source and PDF</text>
+    </g>
+  </g>
+</svg>

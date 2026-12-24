@@ -28,7 +28,9 @@ Branchet keeps them in one workspace. Start from a shared draft, create a **vari
 
 ## Working with variants
 
-Write LaTeX on the left and see the compiled PDF on the right. Switch variants without leaving the editor. The preview tells you when the draft has changed since the last compile.
+Start from the LaTeX template, then edit the source and preview the PDF side by side. The resizable editor supports syntax highlighting, search, section shortcuts and light and dark themes.
+
+When you reopen a workspace, Branchet remembers your last variant and looks for a PDF compiled from the same source. If only an older preview is available, it stays visible with an **Out of date** label while you recompile.
 
 **History** lets you pick any two saved versions and see the lines that changed. Here’s how the same project might read in those two resumes.
 
@@ -37,7 +39,7 @@ Write LaTeX on the left and see the compiled PDF on the right. Switch variants w
 + \item Trained a ranking model and evaluated it against a keyword search baseline.
 ```
 
-Restore either version and Branchet records the restoration as a new save. You can undo it the same way. When you’re ready to share, send a link to a specific PDF. You can keep editing without changing what the recipient sees, check how often the link was opened, and revoke it later.
+Restoring an earlier version creates a new save. That keeps the intervening edits in your timeline in case you want them back.
 
 ## Tailoring a resume
 
@@ -45,26 +47,42 @@ The **Career Library** holds experience, projects and details that didn’t fit 
 
 > Compare my backend and ML variants. Which one fits this search infrastructure role better? Draft a new version that keeps the API work and adds the ranking experiment from my library.
 
-The assistant can read saved versions and compare them. It shows proposed edits as a diff and waits for your approval before creating a variant. If the source changed while you were reviewing it, Branchet asks for a fresh proposal.
+The assistant uses [workspace tools](src/main/java/dev/resumegit/workspace/ai/AiChatService.java) to list variants, read history and compare saved versions. It shows proposed edits as a diff and waits for your approval before creating a variant. If the source changed while you were reviewing it, Branchet asks for a fresh proposal.
 
-Chat uses your own key with [11 supported providers](src/main/java/dev/resumegit/workspace/ai/AiProvider.java). The server forwards the key to your chosen provider and saves conversation history separately. You’ll need to enter the key again after a reload.
+Bring your own API key and choose a model from [11 supported providers](src/main/java/dev/resumegit/workspace/ai/AiProvider.java), including OpenAI, Gemini, Anthropic, Groq and OpenRouter. Conversations and custom instructions persist across sessions. The server forwards the key to the provider for each request. The browser keeps it in memory until you reload.
 
-You can also check keyword coverage against a job description and review approximate ATS readiness without an AI key.
+## Before you send it
+
+| Tool | What you can do |
+| --- | --- |
+| Job match | Paste a job description to see which skills and keywords appear in your draft and which are missing. |
+| ATS readiness | Review six rule-based checks covering structure, contact details, headings, reading order, bullets and measurable results. These checks are approximate and run without an AI key. |
+| Export | Download the compiled PDF or take the LaTeX source with you as a ZIP archive. |
+| Share links | Share a fixed PDF for up to 30 days. Later edits stay private. Copy or revoke links from the dashboard and track opens, including repeat visits and automated previews. |
 
 ## Inside Branchet
 
-The **Angular** editor uses CodeMirror for LaTeX and PDF.js for previews. A **Java 21 / Spring Boot** API handles Google sign-in, project access and version history. PostgreSQL stores account and project metadata. Each project’s source history lives in a bare Git repository managed by JGit.
+### Workspace and storage
 
-PDF compilation runs asynchronously, so you can keep editing while the worker builds the preview.
+![Vercel serves the Angular editor. Caddy routes HTTPS requests to the Spring Boot API on AWS EC2. PostgreSQL stores application data and JGit manages resume history.](docs/assets/workspace.svg)
 
-```mermaid
-flowchart LR
-    API["Spring Boot API"] -->|Queue job| Q["Kafka"]
-    Q --> W["Compile worker"]
-    W --> T["TeX Live in gVisor"]
-```
+The **Angular** and **TypeScript** frontend pairs CodeMirror with PDF.js. The **Java 21** REST API uses **Spring Boot** and Spring Security for Google OAuth 2.0 sign-in, session management and CSRF protection. Each request for a private project goes through an ownership check.
 
-The queue carries a job ID and compiler choice. The worker reads the source from a shared volume, streams it into a fresh sandbox and validates the resulting PDF. A Kafka event tells the API when the preview is ready.
+**PostgreSQL** holds accounts, project metadata, chats and share links. Flyway manages schema changes. **JGit** stores each project's versions in a bare Git repository, so the API can compare and merge variants without checking files out on the server.
+
+### Asynchronous PDF compilation
+
+![The API and worker exchange requests and results through Apache Kafka. A shared volume holds source files and PDFs. The worker runs TeX Live in a network-isolated gVisor sandbox.](docs/assets/compilation.svg)
+
+Branchet borrows a pattern from event-driven microservices by handing slow compilation jobs to a dedicated worker over a message queue. The API and worker run in separate **Docker** containers built from the same Spring Boot image. Spring profiles select which code runs in each process.
+
+The API checks the user's compile quota, stages the source on disk and sends a job ID and compiler choice through **Apache Kafka**. The worker streams the source into a fresh gVisor sandbox, validates the PDF and publishes a result event. The editor polls for completion while you keep typing.
+
+### Deployment and observability
+
+Vercel serves the frontend. **Docker Compose** runs the backend on **AWS EC2**, with Caddy handling HTTPS. The deployment uses one API writer and stores repositories and PDFs on disk.
+
+The local monitoring stack measures how long a compile waits in the queue separately from how long TeX runs. **Prometheus** scrapes Micrometer metrics through Spring Boot Actuator. **Grafana** plots both timings alongside queue depth, save latency and version conflicts.
 
 <details>
 <summary><strong>Git internals</strong> · concurrent saves, retries and merges</summary>
@@ -89,16 +107,16 @@ The EC2 deployment runs one compile at a time. The rootless Docker daemon and it
 </details>
 
 <details>
-<summary><strong>Deployment</strong> · hosting, observability and limits</summary>
+<summary><strong>Testing and CI</strong> · GitHub Actions, JUnit and k6</summary>
 
-Vercel serves the Angular app. Caddy terminates HTTPS on a single AWS EC2 instance running the API, worker, PostgreSQL and Kafka under Docker Compose. The API is the sole Git writer. Repositories and PDFs live on disk, and each resume currently consists of one LaTeX file.
+GitHub Actions runs Maven verification on pushes and pull requests. The JUnit and Mockito suites cover project ownership, version conflicts, AI tool calls, sharing and compile quotas. The sandbox suite runs separately against Docker and gVisor.
 
-The local Grafana dashboard separates queue wait from compile time and tracks save latency and conflicts through Micrometer and Prometheus. One local k6 run with three compile clients and one save client completed 12 compilations and six save attempts in 12.6 seconds. All 38 checks passed across 60 HTTP requests.
+One local k6 run with three compile clients and one save client completed 12 compilations and six save attempts in 12.6 seconds. All 38 checks passed across 60 HTTP requests.
 
-[Production Compose](compose.production.yaml) · [Grafana dashboard](infra/grafana/dashboards/phase-zero.json) · [k6 workload](infra/load/k6-local.js)
+[CI workflow](.github/workflows/ci.yml) · [Backend tests](src/test/java/dev/resumegit/workspace) · [k6 workload](infra/load/k6-local.js)
 
 </details>
 
 ---
 
-[Editor](frontend/src/app/features/editor) · [Backend](src/main/java/dev/resumegit/workspace) · [Design decisions](docs/decisions) · [Development and deployment](docs/engineering-guide.md)
+[Editor](frontend/src/app/features/editor) · [Backend](src/main/java/dev/resumegit/workspace) · [Production Compose](compose.production.yaml) · [Grafana dashboard](infra/grafana/dashboards/phase-zero.json) · [Design decisions](docs/decisions) · [Engineering guide](docs/engineering-guide.md)
