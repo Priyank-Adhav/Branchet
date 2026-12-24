@@ -62,8 +62,12 @@ resume:
     runtime: ${COMPILE_RUNTIME:runsc}
     image: ${COMPILE_IMAGE:resume-texlive-sandbox:local}
     max-per-user-per-hour: ${COMPILE_MAX_PER_USER_PER_HOUR:20}
+    max-source-bytes: ${COMPILE_MAX_SOURCE_BYTES:131072}
+    retain-all-previews: ${COMPILE_RETAIN_ALL_PREVIEWS:true}
     worker:
       concurrency: ${COMPILE_WORKER_CONCURRENCY:2}
+  sharing:
+    encryption-secret: ${SHARE_LINK_ENCRYPTION_SECRET:local-compose-development-key-only}
   limits:
     max-projects-per-user: ${MAX_PROJECTS_PER_USER:10}
     max-versions-per-project: ${MAX_VERSIONS_PER_PROJECT:100}

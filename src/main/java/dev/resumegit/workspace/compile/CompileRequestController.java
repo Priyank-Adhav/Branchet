@@ -19,6 +19,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import dev.resumegit.workspace.security.AppUserService;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -30,8 +32,6 @@ import java.util.concurrent.TimeUnit;
 @RequestMapping("/api/compiles")
 public class CompileRequestController {
 
-    private static final int MAX_SOURCE_BYTES = 128 * 1024;
-
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final CompileStatusStore statuses;
     private final Path inputDirectory;
@@ -41,6 +41,7 @@ public class CompileRequestController {
     private final CompileJobOwnerStore owners;
     private final CompileQuotaStore quotas;
     private final int hourlyLimit;
+    private final int maxSourceBytes;
 
     public CompileRequestController(
             KafkaTemplate<String, String> kafkaTemplate,
@@ -51,7 +52,8 @@ public class CompileRequestController {
             AppUserService users,
             CompileJobOwnerStore owners,
             CompileQuotaStore quotas,
-            @Value("${resume.compile.max-per-user-per-hour:20}") int hourlyLimit) {
+            @Value("${resume.compile.max-per-user-per-hour:20}") int hourlyLimit,
+            @Value("${resume.compile.max-source-bytes:131072}") int maxSourceBytes) {
         this.kafkaTemplate = kafkaTemplate;
         this.statuses = statuses;
         this.inputDirectory = Path.of(inputDirectory);
@@ -61,6 +63,7 @@ public class CompileRequestController {
         this.owners = owners;
         this.quotas = quotas;
         this.hourlyLimit = hourlyLimit;
+        this.maxSourceBytes = maxSourceBytes;
     }
 
     @PostMapping
@@ -70,13 +73,15 @@ public class CompileRequestController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add LaTeX source before compiling.");
         }
         byte[] source = submission.source().getBytes(StandardCharsets.UTF_8);
-        if (source.length > MAX_SOURCE_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "LaTeX source must be 128 KiB or smaller.");
+        if (maxSourceBytes < 1 || source.length > maxSourceBytes) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "LaTeX source exceeds the configured size limit.");
         }
 
         CompilerEngine engine = submission.engine() == null ? CompilerEngine.PDFLATEX : submission.engine();
         UUID id = UUID.randomUUID();
         UUID ownerId = users.requireGoogleUser(principal.getSubject()).id();
+        String sourceHash = sha256(source);
         if (!quotas.reserve(ownerId, hourlyLimit)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "You have reached the compile limit. Try again in the next hour.");
@@ -85,7 +90,7 @@ public class CompileRequestController {
         try {
             Files.createDirectories(sourceFile.getParent());
             Files.write(sourceFile, source);
-            owners.create(id, ownerId);
+            owners.create(id, ownerId, submission.projectId(), sourceHash);
             CompileStatus queued = statuses.createQueued(id);
             kafkaTemplate.send(requestTopic, id.toString(), CompileJobCodec.request(id, engine))
                     .get(5, TimeUnit.SECONDS);
@@ -134,6 +139,17 @@ public class CompileRequestController {
             Files.deleteIfExists(directory);
         } catch (IOException ignored) {
             // No source text or filesystem detail is written to logs.
+        }
+    }
+
+    private static String sha256(byte[] source) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(source);
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte value : digest) hex.append(String.format("%02x", value));
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable.", e);
         }
     }
 }

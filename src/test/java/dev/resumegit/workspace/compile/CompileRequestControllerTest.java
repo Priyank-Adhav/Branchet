@@ -10,7 +10,7 @@ class CompileRequestControllerTest {
 
     private final CompileRequestController controller = new CompileRequestController(
             null, new CompileStatusStore(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()),
-            "/tmp/test-input", "/tmp/test-output", "requests", null, null, null, 20);
+            "/tmp/test-input", "/tmp/test-output", "requests", null, null, null, 20, 128 * 1024);
 
     @Test
     void rejectsEmptySourceBeforeQueueing() throws Exception {
