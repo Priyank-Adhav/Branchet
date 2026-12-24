@@ -1,0 +1,21 @@
+<section class="analysis-panel" [attr.aria-label]="mode === 'job-match' ? 'Job description match' : 'ATS readiness checks'">
+  <header class="tool-heading"><div><h2>{{ mode === 'job-match' ? 'Job description match' : 'ATS readiness (approximate)' }}</h2><p>{{ mode === 'job-match' ? 'Compare the wording in this resume with a role description.' : 'Review common readability and parsing concerns.' }}</p></div><button class="analyze-button" type="button" [disabled]="busy() || !source.trim() || (mode === 'job-match' && !jobDescription().trim())" (click)="analyze()">{{ busy() ? 'Checking…' : mode === 'job-match' ? 'Compare' : 'Analyze resume' }}</button></header>
+  @if (mode === 'job-match') { <label class="job-description">Job description<textarea maxlength="50000" placeholder="Paste the job description" [value]="jobDescription()" (input)="jobDescription.set($any($event.target).value)"></textarea></label> }
+  @if (error()) { <div class="tool-error" role="alert">{{ error() }}</div> }
+  @if (!report() && !busy()) { <div class="analysis-empty"><span class="analysis-mark">{{ mode === 'job-match' ? '↔' : '✓' }}</span><strong>{{ mode === 'job-match' ? 'Compare a role with this resume.' : 'Run the checks when your draft is ready.' }}</strong></div> }
+  @if (busy()) { <div class="analysis-empty" role="status">Reviewing the current draft…</div> }
+  @if (report(); as result) {
+    @if (mode === 'ats') {
+      <div class="checks-list">
+        @for (check of result.readiness; track check.id) {
+          <article class="check-row"><span class="check-status" [class.needs-review]="check.status !== 'CHECKED'">{{ check.status === 'CHECKED' ? '✓' : '!' }}</span><div><strong>{{ check.title }}</strong><p>{{ check.explanation }}</p></div><span class="check-label">{{ check.status === 'CHECKED' ? 'Looks good' : 'Review' }}</span></article>
+        }
+      </div>
+      <p class="analysis-note">These checks are approximate and don’t predict a specific employer’s screening result.</p>
+    } @else {
+      <div class="match-summary"><strong>{{ result.jobMatch.matchedTerms }} of {{ result.jobMatch.totalTerms }}</strong><span>selected terms appear in the resume</span></div>
+      <div class="match-columns"><section><h3>Found in resume</h3>@if (result.jobMatch.matched.length) { <ul>@for (term of result.jobMatch.matched; track term) { <li>{{ term }}</li> }</ul> } @else { <p>No selected terms found.</p> }</section><section><h3>Not found</h3>@if (result.jobMatch.missing.length) { <ul>@for (term of result.jobMatch.missing; track term) { <li>{{ term }}</li> }</ul> } @else { <p>All selected terms appear.</p> }</section></div>
+      <p class="analysis-note">This is text coverage, not a suitability score. Add a term only if it accurately describes your experience.</p>
+    }
+  }
+</section>

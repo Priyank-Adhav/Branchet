@@ -1,0 +1,41 @@
+<section class="tool-panel ai-panel" aria-label="AI chat">
+  @if (error()) { <div class="tool-error" role="alert">{{ error() }}</div> }
+
+  @if (settingsOpen() || !configured) {
+    <header class="tool-heading"><div><h2>AI assistant setup</h2><p>Choose a provider and connect with your own key.</p></div>@if (configured) { <div class="setup-heading-actions"><button class="text-button" type="button" (click)="forgetKey()">Forget key</button><button class="quiet-button" type="button" (click)="settingsOpen.set(false)">Back to chat</button></div> }</header>
+    <div class="settings-grid">
+      <label class="field">Provider<select [value]="provider()" (change)="changeProvider($any($event.target).value)">@for (item of providers; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select></label>
+      <label class="field">API key<input type="password" autocomplete="off" maxlength="512" placeholder="Paste your provider key" [value]="apiKey()" (input)="apiKey.set($any($event.target).value); models.set([]); model.set('')" /><small>Used for this session only. The key is not saved to your account.</small></label>
+      <div class="field model-field"><label for="ai-model">Model</label><div class="model-row">
+        @if (models().length && !manualModel()) {
+          <select id="ai-model" [value]="model()" (change)="$any($event.target).value === '__manual__' ? manualModel.set(true) : model.set($any($event.target).value)">@for (item of models(); track item.id) { <option [value]="item.id">{{ item.displayName }} · {{ item.id }}</option> }<option value="__manual__">Enter a model ID manually…</option></select>
+        } @else { <input id="ai-model" maxlength="160" placeholder="Load models or enter an ID" [value]="model()" (input)="model.set($any($event.target).value)" />@if (manualModel() && models().length) { <button class="text-button" type="button" (click)="chooseListedModel()">Choose from list</button> } }
+        <button class="quiet-button" type="button" [disabled]="modelsLoading() || !apiKey().trim()" (click)="loadModels()">{{ modelsLoading() ? 'Loading…' : 'Load models' }}</button>
+      </div><small>{{ catalogAvailable() === false ? 'Enter this provider’s model ID manually.' : 'Choose from the provider list or enter a model ID.' }}</small></div>
+      <section class="prompt-field"><div><h3>System prompt</h3><p>Give the assistant instructions for your resume conversations.</p></div><textarea maxlength="8000" aria-label="System prompt" placeholder="For example: use concise, direct language. Never invent experience or results." [value]="instructions()" (input)="instructions.set($any($event.target).value)"></textarea><div class="prompt-footer"><span>{{ instructions().length }}/8000{{ instructions() === savedInstructions() ? ' · saved' : ' · unsaved changes' }}</span><button class="quiet-button" type="button" [disabled]="busy() || instructions() === savedInstructions()" (click)="saveInstructions()">Save prompt</button></div></section>
+    </div>
+    <footer class="setup-footer"><span>{{ configured ? providerName() + ' · ' + model() : 'A provider, key, and model are required.' }}</span><button class="primary-button" type="button" [disabled]="!configured || busy()" (click)="openChat()">Open chat</button></footer>
+  } @else {
+    <header class="chat-heading"><div><h2>AI assistant</h2><span>{{ providerName() }} · {{ model() }}</span></div><div class="chat-heading-actions"><select aria-label="Saved chats" [value]="activeChat()" (change)="selectChat($any($event.target).value)"><option value="">New conversation</option>@for (chat of chats(); track chat.id) { <option [value]="chat.id">{{ chat.title }}</option> }</select><button class="quiet-button" type="button" (click)="settingsOpen.set(true)">Settings</button><button class="new-chat" type="button" [disabled]="busy()" (click)="createChat()">＋ New</button></div></header>
+    @if (activeChat()) { <div class="chat-title-row"><input aria-label="Chat title" maxlength="120" [value]="chatTitle()" (input)="chatTitle.set($any($event.target).value)" /><button class="quiet-button" type="button" [disabled]="busy() || !chatTitle().trim()" (click)="renameChat()">Rename</button><button class="text-button" type="button" [disabled]="busy()" (click)="deleteChat()">Delete</button></div> }
+    <div class="messages" aria-live="polite">
+      @if (!activeChat()) { <div class="chat-empty"><strong>Start a conversation</strong><p>Ask for help with your resume or an application. You choose what context to include.</p></div> }
+      @else if (!messages().length && !sending()) { <div class="chat-empty"><strong>What should we work on?</strong><p>Ask a question or give the assistant a task. It can inspect this workspace and prepare changes for your review.</p></div> }
+      @for (message of messages(); track message.id) {
+        <article class="message" [class.user-message]="message.role === 'user'"><header><strong>{{ message.role === 'user' ? 'You' : 'Assistant' }}</strong><time>{{ message.createdAt | date:'MMM d · h:mm a' }}</time></header><app-markdown-message [content]="message.content" /></article>
+      }
+      @if (toolActivity().length) { <section class="activity"><strong>Workspace activity</strong>@for (activity of toolActivity(); track $index) { <span>{{ activity }}</span> }</section> }
+      @for (action of pendingActions(); track action.id) {
+        <article class="proposal"><span class="proposal-label">Review before saving</span><h3>Create variant “{{ action.targetVariant }}”</h3><p>Based on {{ action.sourceVariant }}. No variant changes until you confirm.</p><details><summary>Review proposed changes</summary><pre>{{ action.diff || 'No text differences.' }}</pre></details><div><button class="primary-button" type="button" [disabled]="busy()" (click)="confirmAction(action)">Confirm and save</button><button class="quiet-button" type="button" [disabled]="busy()" (click)="discardAction(action)">Discard</button></div></article>
+      }
+      @if (sending()) { <div class="assistant-wait" role="status">Waiting for the provider…</div> }
+    </div>
+    <footer class="composer">
+      <div class="context-line"><span>Context</span>@if (includeResume()) { <span class="context-chip">Resume draft</span> }@for (entry of careerEntries(); track entry.id) { @if (careerEntryIds().includes(entry.id)) { <span class="context-chip">{{ entry.title }}</span> } }<button class="text-button" type="button" [attr.aria-expanded]="contextOpen()" (click)="contextOpen.set(!contextOpen())">{{ contextOpen() ? 'Done' : 'Edit' }}</button></div>
+      @if (contextOpen()) { <div class="context-picker"><label><input type="checkbox" [checked]="includeResume()" (change)="includeResume.set($any($event.target).checked)" /> Current resume draft</label>@for (entry of careerEntries(); track entry.id) { <label><input type="checkbox" [checked]="careerEntryIds().includes(entry.id)" (change)="toggleCareerEntry(entry.id, $any($event.target).checked)" /> {{ entry.title }}</label> }@if (!careerEntries().length) { <span>No Career Library entries yet.</span> }</div> }
+      <details class="context-preview"><summary>Preview selected context</summary>@if (includeResume()) { <p><strong>Resume draft</strong><br>{{ source.slice(0, 260) }}{{ source.length > 260 ? '…' : '' }}</p> }@for (entry of careerEntries(); track entry.id) { @if (careerEntryIds().includes(entry.id)) { <p><strong>{{ entry.category }} · {{ entry.title }}</strong><br>{{ entry.content.slice(0, 180) }}{{ entry.content.length > 180 ? '…' : '' }}</p> } }</details>
+      <textarea class="message-input" aria-label="Message" maxlength="12000" placeholder="Ask about your resume or application…" [value]="messageText()" (input)="messageText.set($any($event.target).value)" (keydown.control.enter)="sendMessage()" (keydown.meta.enter)="sendMessage()"></textarea>
+      <div class="composer-actions"><span>{{ includeResume() || careerEntryIds().length ? 'Selected context is sent with this turn.' : 'No resume or library content selected.' }}</span><button class="primary-button" type="button" [disabled]="sending() || !configured || !messageText().trim()" (click)="sendMessage()">Send</button></div>
+    </footer>
+  }
+</section>

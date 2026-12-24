@@ -1,0 +1,19 @@
+<section class="pdf-viewer" [attr.aria-busy]="loading()">
+  <div class="pdf-toolbar" role="group" aria-label="PDF zoom controls">
+    @if (data) { <span class="page-count">{{ pageCount() }} {{ pageCount() === 1 ? 'page' : 'pages' }}</span> }
+    <div class="zoom-controls">
+      <button type="button" aria-label="Zoom out" title="Zoom out" [disabled]="!data || zoom() <= 0.5" (click)="changeZoom(-0.1)">−</button>
+      <output aria-live="polite">{{ (zoom() * 100) | number:'1.0-0' }}%</output>
+      <button type="button" aria-label="Zoom in" title="Zoom in" [disabled]="!data || zoom() >= 2.5" (click)="changeZoom(0.1)">＋</button>
+      <button class="fit-button" type="button" [disabled]="!data || zoom() === 1" (click)="fitWidth()">Fit width</button>
+      <button class="download-button" type="button" [disabled]="!data" (click)="download()">Download</button>
+    </div>
+  </div>
+  <div class="pdf-pages" #pages aria-label="Compiled resume PDF">
+    @if (!data && !loading()) {
+      <div class="pdf-placeholder" role="status"><span class="placeholder-mark">PDF</span><strong>Your preview will appear here.</strong><p>Compile the current draft to see the document.</p></div>
+    }
+    @if (loading()) { <div class="pdf-loading" role="status">Preparing the PDF preview…</div> }
+    @if (error()) { <div class="pdf-error" role="alert"><strong>Could not show this PDF.</strong><span>{{ error() }}</span></div> }
+  </div>
+</section>

@@ -1,0 +1,15 @@
+:host { position: fixed; z-index: 12; top: 64px; right: 18px; display: block; width: min(410px, calc(100vw - 24px)); pointer-events: none; }
+.toast-stack { display: grid; gap: 8px; }
+.toast { display: grid; grid-template-columns: 28px minmax(0, 1fr) 30px; align-items: center; gap: 10px; min-height: 54px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--card); box-shadow: 0 12px 32px rgb(16 28 18 / 18%); color: var(--ink); pointer-events: auto; animation: toast-enter .18s ease-out both; }
+.toast-error { border-color: var(--danger-line); }
+.toast-success { border-color: var(--success-line); }
+.toast-mark { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 14px; font-weight: 750; }
+.toast-error .toast-mark { background: var(--danger-bg); color: var(--danger); }
+.toast-success .toast-mark { background: var(--success-bg); color: var(--success); }
+.toast-copy { color: var(--ink); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.toast-dismiss { display: grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+.toast-dismiss:hover { background: var(--soft); color: var(--ink); }
+.toast-dismiss:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+@keyframes toast-enter { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 600px) { :host { top: 56px; right: 10px; width: calc(100vw - 20px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

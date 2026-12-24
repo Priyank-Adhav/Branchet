@@ -1,0 +1,19 @@
+<div class="picker-root" #pickerRoot>
+  <button class="picker-trigger" type="button" [disabled]="disabled" [attr.aria-expanded]="open()" aria-haspopup="true" aria-label="Choose resume variant" (click)="open.set(!open())">
+    <span class="picker-trigger-name">{{ selected }}</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" /></svg>
+  </button>
+  @if (open()) {
+    <div class="picker-menu">
+      <div class="picker-heading">Resume variants</div>
+      <div class="picker-list">
+        @for (item of variants; track item.name) {
+          <button class="picker-option" type="button" [class.picker-option-current]="item.name === selected" [attr.aria-current]="item.name === selected ? 'true' : null" (click)="choose(item.name)">
+            <span class="picker-option-mark" aria-hidden="true">{{ item.name === selected ? '✓' : '' }}</span>
+            <span class="picker-option-name">{{ item.name }}</span>
+            @if (item.name === selected) { <span class="picker-current-label">Current</span> }
+          </button>
+        }
+      </div>
+    </div>
+  }
+</div>

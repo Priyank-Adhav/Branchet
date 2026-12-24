@@ -28,6 +28,40 @@ export class ApiClient {
     return this.request<T>('POST', path, body);
   }
 
+  async put<T>(path: string, body?: unknown): Promise<T> {
+    return this.request<T>('PUT', path, body);
+  }
+
+  async patch<T>(path: string, body?: unknown): Promise<T> {
+    return this.request<T>('PATCH', path, body);
+  }
+
+  async delete(path: string): Promise<void> {
+    await this.request<void>('DELETE', path);
+  }
+
+  async getBlob(path: string): Promise<Blob> {
+    try {
+      return await firstValueFrom(this.http.get(`${API_BASE_URL}${path}`, {
+        withCredentials: true,
+        responseType: 'blob',
+      }));
+    } catch (error) {
+      throw this.toApiError(error);
+    }
+  }
+
+  async getText(path: string): Promise<string> {
+    try {
+      return await firstValueFrom(this.http.get(`${API_BASE_URL}${path}`, {
+        withCredentials: true,
+        responseType: 'text',
+      }));
+    } catch (error) {
+      throw this.toApiError(error);
+    }
+  }
+
   async loadCsrf(): Promise<void> {
     const response = await this.get<CsrfResponse>('/api/auth/csrf');
     this.csrf.set(response);

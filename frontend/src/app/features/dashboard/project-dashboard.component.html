@@ -1,0 +1,80 @@
+<main class="dashboard" aria-labelledby="dashboard-title">
+  <section class="welcome-row">
+    <div>
+      <h1 id="dashboard-title">Welcome back<span class="period">.</span></h1>
+      <p class="welcome-detail">Your resume work, all in one place.</p>
+    </div>
+    <button class="primary-button new-resume-button" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">
+      <span aria-hidden="true">＋</span> New resume
+    </button>
+  </section>
+
+  <section class="summary-strip" aria-label="Your resume counts">
+    <div class="summary-item"><strong>{{ cards.length }}</strong><span>{{ cards.length === 1 ? 'Resume' : 'Resumes' }}</span></div>
+    <span class="summary-divider" aria-hidden="true"></span>
+    <div class="summary-item"><strong>{{ totalVariants }}</strong><span>{{ totalVariants === 1 ? 'Variant' : 'Variants' }}</span></div>
+    <span class="summary-divider" aria-hidden="true"></span>
+    <div class="summary-item"><strong>{{ totalVersions }}</strong><span>{{ totalVersions === 1 ? 'Saved version' : 'Saved versions' }}</span></div>
+    <span class="summary-latest"><span>Last saved</span><strong>{{ latestSaveLabel }}</strong></span>
+  </section>
+
+  @if (error) { <div class="error-banner" role="alert">{{ error }}</div> }
+
+  <div class="section-heading">
+    <div><h2>Your resumes <span>{{ cards.length.toString().padStart(2, '0') }}</span></h2></div>
+    @if (cards.length) { <button class="quiet-button" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">Create another <span aria-hidden="true">↗</span></button> }
+  </div>
+
+  @if (loading) {
+    <div class="workspace-loading" role="status"><span class="loading-mark"><i></i><i></i><i></i></span> Loading your resumes…</div>
+  } @else if (!cards.length) {
+    <section class="empty-state">
+      <div class="empty-paper" aria-hidden="true"><span></span><span></span><span></span><i></i></div>
+      <div><h3>Start with your first resume.</h3><p>Create a workspace from a clean LaTeX template, then keep role-specific versions together as your applications change.</p><button class="primary-button" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">Create a resume <span aria-hidden="true">↗</span></button></div>
+    </section>
+  } @else {
+    <section class="project-grid" aria-label="Your resume workspaces">
+      @for (card of cards; track card.project.id) {
+        <article class="project-card">
+          <button class="project-open" type="button" (click)="openProject.emit(card.project)" [attr.aria-label]="'Open ' + card.project.name">
+            <div class="project-preview" aria-hidden="true">
+              <div class="preview-paper"><span class="preview-name"></span><span class="preview-rule"></span><span></span><span></span><span class="short-line"></span><span class="preview-section"></span><span></span><span class="short-line"></span></div>
+              <span class="open-arrow">↗</span>
+            </div>
+            <div class="project-content">
+              <div class="project-heading"><h3>{{ card.project.name }}</h3></div>
+              <div class="project-meta"><span><i></i> {{ card.variantCount }} {{ card.variantCount === 1 ? 'variant' : 'variants' }}</span><span class="meta-separator">·</span><span>Started {{ card.project.createdAt | date:'MMM d, y' }}</span></div>
+              <div class="project-latest"><strong>{{ card.latestVersion?.message || 'No saved versions yet' }}</strong><span>{{ card.latestVersion ? (card.latestVersion.createdAt | date:'MMM d · h:mm a') : 'Open to start editing' }}</span></div>
+            </div>
+          </button>
+          <button class="project-action" type="button" (click)="openProject.emit(card.project)">Open workspace <span aria-hidden="true">→</span></button>
+        </article>
+      }
+      @if (cards.length) {
+        <button class="create-project-card" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">
+          <span class="create-project-icon" aria-hidden="true">＋</span>
+          <strong>Start another resume</strong>
+          <span>Keep a separate version for a different role or career path.</span>
+        </button>
+      }
+    </section>
+  }
+
+  <app-sharing-dashboard [cards]="cards" />
+
+  @if (createFormOpen()) {
+    <div class="dialog-backdrop" (click)="cancelCreate()">
+      <section class="create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-title" (click)="$event.stopPropagation()">
+        <div class="dialog-mark" aria-hidden="true">＋</div>
+        <p class="eyebrow">NEW WORKSPACE</p>
+        <h2 id="create-title">Give this resume a name.</h2>
+        <p class="dialog-copy">Use a name that helps you find it later, such as “Backend roles” or “Summer internships”.</p>
+        <form (submit)="submitProject($event)">
+          <label for="project-name">Resume name</label>
+          <input id="project-name" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Backend roles" [value]="projectName()" (input)="projectName.set($any($event.target).value)" autofocus />
+          <div class="dialog-actions"><button class="quiet-button" type="button" (click)="cancelCreate()">Cancel</button><button class="primary-button" type="submit" [disabled]="busy || !projectName().trim()">{{ busy ? 'Creating…' : 'Create resume' }} <span aria-hidden="true">↗</span></button></div>
+        </form>
+      </section>
+    </div>
+  }
+</main>

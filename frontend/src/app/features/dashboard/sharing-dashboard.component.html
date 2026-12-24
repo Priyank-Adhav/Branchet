@@ -1,0 +1,36 @@
+<section class="sharing-dashboard" aria-labelledby="sharing-title">
+  <header class="sharing-heading">
+    <div>
+      <h2 id="sharing-title">Shared resumes <span>{{ links().length }}</span></h2>
+      <p>Active reviewer links across your resumes.</p>
+    </div>
+    @if (!loading() && links().length) {
+      <div class="sharing-total"><strong>{{ totalViews }}</strong><span>{{ totalViews === 1 ? 'view' : 'views' }} total</span></div>
+    }
+  </header>
+
+  @if (error()) { <p class="sharing-error" role="alert">{{ error() }}</p> }
+  @if (loading()) {
+    <div class="sharing-empty" role="status">Loading active links…</div>
+  } @else if (!links().length) {
+    <div class="sharing-empty"><strong>No active links yet.</strong><span>Create a read-only PDF link from a resume workspace to see its activity here.</span></div>
+  } @else {
+    <div class="sharing-list" role="list" aria-label="Active share links">
+      @for (item of links(); track item.link.id) {
+        <article class="sharing-row" role="listitem">
+          <div class="share-main">
+            <span class="share-mark" aria-hidden="true">PDF</span>
+            <div class="share-titles"><strong>{{ item.projectName }}</strong><span>Version {{ item.link.versionId.slice(0, 7) }} · created {{ item.link.createdAt | date:'MMM d, y' }}</span></div>
+          </div>
+          <div class="share-stat"><strong>{{ item.link.viewCount }}</strong><span>{{ item.link.viewCount === 1 ? 'view' : 'views' }}</span></div>
+          <div class="share-expiry"><span>Expires</span><strong>{{ item.link.expiresAt | date:'MMM d, y' }}</strong></div>
+          <div class="share-actions">
+            <button class="copy-button" type="button" [disabled]="!!busyId()" (click)="copyLink(item)">{{ copiedId() === item.link.id ? 'Copied' : (!item.link.token ? 'Replace & copy' : 'Copy link') }}</button>
+            <button class="revoke-button" type="button" [disabled]="!!busyId()" (click)="revoke(item)">{{ busyId() === item.link.id ? 'Working…' : 'Revoke' }}</button>
+          </div>
+        </article>
+      }
+    </div>
+    <p class="sharing-footnote">Views count opens, including repeat opens and automated previews. They are not unique visitors.</p>
+  }
+</section>

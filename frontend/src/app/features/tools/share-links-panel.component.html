@@ -1,0 +1,14 @@
+<section class="share-panel" aria-label="Share link analytics">
+  <header class="share-heading"><div><h2>Sharing</h2><p>Read-only PDF links and their view counts.</p></div><button class="create-link" type="button" [disabled]="creating || !versions.length" (click)="createLink.emit()">{{ creating ? 'Preparing PDF…' : 'Create link' }}</button></header>
+  @if (error()) { <div class="share-error" role="alert">{{ error() }}</div> }
+  @if (loading()) { <div class="share-empty" role="status">Loading links…</div> }
+  @else if (!links().length) { <div class="share-empty"><strong>No active share links.</strong><span>Choose a saved version to create a PDF link for a reviewer.</span></div> }
+  @else {
+    <div class="share-list">
+      @for (link of links(); track link.id) {
+        <article class="share-row"><div class="share-document"><span class="share-file-icon" aria-hidden="true">PDF</span><div><strong>{{ versionLabel(link) }}</strong><span>Created {{ link.createdAt | date:'MMM d, y · h:mm a' }}</span></div></div><div class="share-count"><strong>{{ link.viewCount }}</strong><span>{{ link.viewCount === 1 ? 'view' : 'views' }}</span></div><div class="share-expiry"><span>Expires</span><strong>{{ link.expiresAt | date:'MMM d, y' }}</strong></div><button class="copy-link" type="button" [disabled]="!!busyId()" (click)="copy(link)">{{ copiedId() === link.id ? 'Copied' : (!link.token ? 'Replace & copy' : 'Copy link') }}</button><button class="revoke-link" type="button" [disabled]="!!busyId()" (click)="revoke(link)">{{ busyId() === link.id ? 'Working…' : 'Revoke' }}</button></article>
+      }
+    </div>
+    <p class="share-note">Views include repeat opens and automated previews. They do not represent unique visitors.</p>
+  }
+</section>
