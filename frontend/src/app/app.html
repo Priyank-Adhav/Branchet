@@ -6,5 +6,5 @@
 } @else if (auth.status() === 'signed-in') {
   <app-workspace-shell />
 } @else {
-  <app-sign-in-screen (retry)="retrySession()" />
+  <router-outlet />
 }

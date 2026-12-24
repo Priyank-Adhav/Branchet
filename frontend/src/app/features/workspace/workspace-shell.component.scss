@@ -13,3 +13,4 @@
 .global-error { position: fixed; z-index: 20; right: 18px; bottom: 16px; max-width: min(440px, calc(100vw - 36px)); padding: 14px 17px; border: 1px solid var(--danger-line); border-radius: 12px; background: var(--danger-bg); color: var(--danger); box-shadow: 0 9px 30px rgb(0 0 0 / 14%); font-size: 14px; }
 .editor-placeholder { display: grid; width: 100%; min-height: calc(100dvh - 56px); place-items: center; color: var(--muted); font-size: 14px; }
 @media (max-width: 760px) { .topbar { height: 50px; padding-inline: 10px; }.brand { gap: 7px; font-size: 12px; }.brand-mark { width: 29px; height: 29px; }.topbar-right { gap: 5px; }.theme-toggle, .sign-out { min-width: 32px; min-height: 32px; padding-inline: 8px; }.user-name { display: none; } }
+.brand-mark { padding: 3px; background: transparent; object-fit: contain; }

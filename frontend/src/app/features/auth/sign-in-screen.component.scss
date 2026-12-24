@@ -32,3 +32,4 @@ h2 { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: 
 @media (max-width: 760px) { .sign-in-page { grid-template-columns: 1fr; }.intro { min-height: auto; padding: 24px; }.intro-copy { margin: 56px 0 42px; }.intro::after { right: -170px; bottom: -160px; width: 320px; }.intro h1 { font-size: clamp(42px, 12vw, 64px); }.intro-description { margin-top: 16px; font-size: 13px; }.intro-note { display: none; }.sign-in-card { min-height: auto; padding: 21px 24px 18px; }.card-content { margin: 48px auto 56px; }.card-topline { font-size: 12px; }.card-footer { align-items: flex-start; flex-direction: column; gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
 
+.brand-symbol { width: 29px; height: 29px; object-fit: contain; }

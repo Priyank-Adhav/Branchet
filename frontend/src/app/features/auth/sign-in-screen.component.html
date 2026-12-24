@@ -1,8 +1,8 @@
 <main class="sign-in-page">
   <section class="intro" aria-labelledby="welcome-title">
     <div class="brand-lockup">
-      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span>Resume Workspace</span>
+      <img class="brand-symbol" src="/assets/branchet-mark.svg" alt="" />
+      <span>Branchet</span>
     </div>
 
     <div class="intro-copy">
@@ -24,7 +24,7 @@
       @if (auth.error()) {
         <div class="error-callout" role="alert">
           <span>{{ auth.error() }}</span>
-          <button type="button" class="retry-button" (click)="retry.emit()">Try again</button>
+          <button type="button" class="retry-button" (click)="retry()">Try again</button>
         </div>
       }
 
@@ -38,7 +38,7 @@
       <div class="card-divider"><span>ONE ACCOUNT</span></div>
       <p class="provider-note">Google sign-in keeps account access simple. Your password stays with Google.</p>
     </div>
-    <footer class="card-footer"><span>RESUME WORKSPACE</span><span>PRIVATE DOCUMENTS · YOUR CONTROL</span></footer>
+    <footer class="card-footer"><span>BRANCHET</span><span>PRIVATE DOCUMENTS · YOUR CONTROL</span></footer>
   </section>
 </main>
 

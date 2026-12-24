@@ -1,9 +1,9 @@
 <div class="workspace-frame">
   @if (!activeProject()) {
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Resume Workspace home">
-      <span class="brand-mark" aria-hidden="true">R</span>
-      <span>Resume Workspace</span>
+    <a class="brand" href="/" aria-label="Branchet home">
+      <img class="brand-mark" src="/assets/branchet-mark.svg" alt="" />
+      <span>Branchet</span>
     </a>
     <div class="topbar-right">
       <button class="theme-toggle" type="button" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'light' ? 'Switch to dark mode' : 'Switch to light mode'" [title]="theme.theme() === 'light' ? 'Switch to dark mode' : 'Switch to light mode'">

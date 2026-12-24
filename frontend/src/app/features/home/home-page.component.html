@@ -1,0 +1,75 @@
+<main class="home-page">
+  <section class="hero" aria-labelledby="hero-title">
+    <header class="hero-nav-wrap">
+      <nav class="hero-nav" aria-label="Main navigation">
+        <a class="brand" routerLink="/" aria-label="Branchet home">
+          <img class="brand-symbol" src="/assets/branchet-mark.svg" alt="" /><span class="brand-name">Branchet</span>
+        </a>
+        <div class="nav-links">
+          <a href="#workspace-preview" (click)="openShowcase('variants')">Workspace</a>
+          <a href="#variants-heading">Variants</a>
+          <a href="#library-heading">Career library</a>
+          <a href="#workspace-preview" (click)="openShowcase('assistant')">AI tools</a>
+        </div>
+        <div class="nav-actions">
+          <a class="login-link" routerLink="/login">Sign in</a>
+          <a class="nav-cta" id="get-started" routerLink="/login">Get started <span aria-hidden="true">→</span></a>
+        </div>
+      </nav>
+    </header>
+
+    <div class="hero-copy">
+      <h1 id="hero-title">One workspace.<br /><span>Every role.</span></h1>
+      <p class="hero-description">Write your resume in LaTeX, shape a version for each opportunity, and see the finished page as you work.</p>
+      <div class="hero-actions">
+        <a class="primary-cta" routerLink="/login">Create your workspace <span aria-hidden="true">→</span></a>
+        <a class="secondary-cta" href="#workspace-preview">Take a look <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+
+    <app-feature-showcase [showcaseView]="selectedShowcase()" (showcaseViewChange)="openShowcase($event)" />
+  </section>
+
+  <section class="home-story variants-story" aria-labelledby="variants-heading">
+    <div class="story-copy">
+      <span class="story-kicker">ONE CAREER, DIFFERENT EMPHASIS</span>
+      <h2 id="variants-heading">Tailor for the role<br />without starting over.</h2>
+      <p>Keep a focused version for each kind of opportunity. Your backend resume can lead with systems work while your AI version brings projects and model experience forward.</p>
+      <a class="story-link" routerLink="/login">See how variants work <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="branch-visual" aria-label="One resume branching into three role-focused variants">
+      <div class="branch-source"><span class="document-mark">R</span><div><strong>Your resume</strong><small>One starting point</small></div></div>
+      <div class="branch-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+      <ol class="branch-list">
+        <li class="branch-active"><span class="branch-node"></span><div><strong>Backend engineer</strong><small>Java · Spring Boot · Kafka</small></div><span class="branch-current">CURRENT</span></li>
+        <li><span class="branch-node"></span><div><strong>AI / ML engineer</strong><small>Python · RAG · evaluation</small></div></li>
+        <li><span class="branch-node"></span><div><strong>Product engineer</strong><small>TypeScript · React · Postgres</small></div></li>
+      </ol>
+      <span class="branch-caption">Each variant keeps its own version history</span>
+    </div>
+  </section>
+
+  <section class="home-story library-story" aria-labelledby="library-heading">
+    <div class="library-ledger" aria-label="Examples of information in a career library">
+      <div class="ledger-top"><span>CAREER LIBRARY</span><span>4 entries</span></div>
+      <div class="ledger-row"><span class="ledger-icon">01</span><div><strong>Resume facts</strong><small>Education, skills, experience</small></div><span class="ledger-state">READY</span></div>
+      <div class="ledger-row"><span class="ledger-icon">02</span><div><strong>Event platform</strong><small>Java · Kafka · PostgreSQL</small></div><span class="ledger-state">PROJECT</span></div>
+      <div class="ledger-row"><span class="ledger-icon">03</span><div><strong>RAG assistant</strong><small>Python · retrieval · Celery</small></div><span class="ledger-state">PROJECT</span></div>
+      <div class="ledger-row"><span class="ledger-icon">04</span><div><strong>More experience</strong><small>Notes, outcomes, details</small></div><span class="ledger-state">PRIVATE</span></div>
+      <div class="ledger-foot"><span class="ledger-dot"></span> Add details once. Bring them into the work when they fit.</div>
+    </div>
+    <div class="story-copy">
+      <span class="story-kicker">A PLACE FOR THE WHOLE STORY</span>
+      <h2 id="library-heading">Keep the details<br />you may need later.</h2>
+      <p>Store project notes, outcomes, skills, and experience in your career library—even when they don’t belong on today’s resume. Select useful details as you tailor a variant or ask the assistant for help.</p>
+      <a class="story-link" routerLink="/login">Explore the career library <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="closing-band" aria-labelledby="closing-heading">
+    <div class="closing-mark" aria-hidden="true">rw<span>↗</span></div>
+    <div class="closing-copy"><span class="story-kicker">YOUR WORKSPACE, YOUR WAY</span><h2 id="closing-heading">Keep every application moving.</h2><p>Start with your resume. Save versions as you go. Bring your own AI provider when you’re ready.</p></div>
+    <a routerLink="/login" class="closing-cta">Create your workspace <span aria-hidden="true">→</span></a>
+  </section>
+  <footer class="home-footer"><a routerLink="/" class="footer-brand">Branchet</a><span>Resume versions, kept in one place.</span><a routerLink="/login">Sign in</a></footer>
+</main>

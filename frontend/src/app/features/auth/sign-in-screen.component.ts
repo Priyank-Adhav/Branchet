@@ -1,4 +1,4 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
@@ -9,6 +9,8 @@ import { AuthService } from '../../core/auth/auth.service';
 })
 export class SignInScreenComponent {
   protected readonly auth = inject(AuthService);
-  readonly retry = output<void>();
+  protected retry(): void {
+    void this.auth.initialize();
+  }
 }
 
