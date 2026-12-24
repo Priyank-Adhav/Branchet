@@ -1,205 +1,104 @@
-# Resume Workspace
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/branchet-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/branchet-light.svg">
+    <img alt="Branchet" src="docs/assets/branchet-light.svg" width="308">
+  </picture>
+</p>
 
-A small Angular and Spring Boot prototype for a Git-backed LaTeX resume editor. The Angular application is in frontend/; the previous React application is retained in frontend-react/ for reference and local comparison. The backend supports Google sign-in, private projects, saved versions, variants, version comparison, applying a saved change to another variant, preview-first variant merges, approximate ATS checks, job-description matching, and review-only AI tailoring with a user-provided provider key. Compile jobs go through Kafka to a separate worker that compiles each job in a fresh gVisor-backed container.
+<p align="center">
+  <strong>A LaTeX resume editor with a Git branch for every role.</strong>
+</p>
 
-Cloud deployment is intentionally deferred while hosting options are being considered.
+<p align="center">
+  <a href="https://branchet.vercel.app/"><strong>Open Branchet ↗</strong></a> &nbsp; · &nbsp;
+  <a href="#inside-branchet">Architecture</a> &nbsp; · &nbsp;
+  <a href="docs/engineering-guide.md">Engineering guide</a>
+</p>
 
-## Requirements
+<p align="center">
+  <a href="https://github.com/Priyank-Adhav/Branchet/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Priyank-Adhav/Branchet/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+</p>
 
-- Java 21 and Maven 3.9+ to run the API and checks directly
-- Node.js 22.12+ or 24+ to run the Angular frontend directly
-- Docker with the Compose plugin to run the full local stack
+For a backend role, you might lead with the latency you cut from a search API. For an ML role, you might lead with the ranking model behind it. Both belong on your resume, but only one gets the first line.
 
-## Prepare the compiler sandbox
+Branchet keeps them in one workspace. Start from a shared draft, create a **variant** for each role, and give each one its own history. You can always get back to the exact wording you sent.
 
-LaTeX input is untrusted. The compile container is configured with gVisor (`runsc`), no network, a read-only root filesystem, a non-root UID, no Linux capabilities, CPU/memory/process limits, bounded temporary filesystems, shell escape disabled, and a wall-clock timeout. The source is streamed through standard input into the per-job writable tmpfs; the container gets no host filesystem mounts. The PDF is streamed out after the container finishes and size validation passes.
+![A draft branches into two resumes. The backend variant highlights API latency and the ML variant highlights ranking results.](docs/assets/variants.svg)
 
-On Linux, register gVisor as a Docker runtime before using compilation. On Arch Linux, if you do not already have `runsc` installed:
+## Working with variants
 
-```sh
-docker compose down
-mkdir -p /tmp/gvisor-install
-cd /tmp/gvisor-install
-curl -fsSLO "https://storage.googleapis.com/gvisor/releases/release/latest/$(uname -m)/gvisor.tar.zstd"
-curl -fsSLO "https://storage.googleapis.com/gvisor/releases/release/latest/$(uname -m)/gvisor.tar.zstd.sha512"
-sha512sum -c gvisor.tar.zstd.sha512
-sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin
-sudo /usr/local/bin/runsc install
-sudo systemctl restart docker
-docker run --rm --runtime=runsc hello-world
+Write LaTeX on the left and see the compiled PDF on the right. Switch variants without leaving the editor. The preview tells you when the draft has changed since the last compile.
+
+**History** lets you pick any two saved versions and see the lines that changed. Here’s how the same project might read in those two resumes.
+
+```diff
+- \item Built a search API and reduced p95 latency by caching frequent queries.
++ \item Trained a ranking model and evaluated it against a keyword search baseline.
 ```
 
-Restarting Docker stops running containers. The download is verified against the checksum published beside the gVisor archive. See the [gVisor installation guide](https://gvisor.dev/docs/user_guide/install/) and [Docker integration guide](https://gvisor.dev/docs/user_guide/quick_start/docker/).
+Restore either version and Branchet records the restoration as a new save. You can undo it the same way. When you’re ready to share, send a link to a specific PDF. You can keep editing without changing what the recipient sees, check how often the link was opened, and revoke it later.
 
-Build the ARM-native TeX image (Debian's full TeX Live distribution is used for broad package coverage):
+## Tailoring a resume
 
-```sh
-cd /home/priyank/Downloads/Projects/Resume-Git
-docker build -f infra/latex/Dockerfile -t resume-texlive-sandbox:local infra/latex
-```
+The **Career Library** holds experience, projects and details that didn’t fit on the page. Pick the entries you want to use, attach your draft and ask the assistant a question like this.
 
-## Start the local stack
+> Compare my backend and ML variants. Which one fits this search infrastructure role better? Draft a new version that keeps the API work and adds the ranking experiment from my library.
 
-The API uses Google OAuth for sign-in. Create a Google OAuth **Web application** client and add this authorized redirect URI:
+The assistant can read saved versions and compare them. It shows proposed edits as a diff and waits for your approval before creating a variant. If the source changed while you were reviewing it, Branchet asks for a fresh proposal.
 
-```text
-http://localhost:8080/login/oauth2/code/google
-```
+Chat uses your own key with [11 supported providers](src/main/java/dev/resumegit/workspace/ai/AiProvider.java). The server forwards the key to your chosen provider and saves conversation history separately. You’ll need to enter the key again after a reload.
 
-Put the client credentials in the ignored local `.env` file (never commit it):
+You can also check keyword coverage against a job description and review approximate ATS readiness without an AI key.
 
-```dotenv
-GOOGLE_CLIENT_ID=your-client-id
-GOOGLE_CLIENT_SECRET=your-client-secret
-```
+## Inside Branchet
 
-The OAuth consent screen may need your Google account added as a test user while the app is in testing mode. Angular is the default sign-in return destination (http://localhost:4200). To test the retained React app, set `FRONTEND_URL=http://localhost:5173` before starting Compose. `FRONTEND_ORIGINS` allows both local app origins by default. For a public HTTPS deployment, set `SESSION_COOKIE_SECURE=true` and update `FRONTEND_URL` and `FRONTEND_ORIGINS` to the HTTPS site origin.
+The **Angular** editor uses CodeMirror for LaTeX and PDF.js for previews. A **Java 21 / Spring Boot** API handles Google sign-in, project access and version history. PostgreSQL stores account and project metadata. Each project’s source history lives in a bare Git repository managed by JGit.
 
-```sh
-docker compose up --build
-```
-
-The compile worker needs access to the local Docker socket. In fish, provide the socket path and its group ID before starting Compose:
-
-```fish
-set -x DOCKER_SOCKET /var/run/docker.sock
-set -x DOCKER_GID (stat -c '%g' $DOCKER_SOCKET)
-docker compose up --build
-```
-
-You can check the runtime with `docker info --format '{{json .Runtimes}}'`; it should list `runsc`. The core API has no Docker socket mount. Only the compile worker has it, and only the worker can start compiler containers.
-
-The first run downloads container images and Maven dependencies. Services bind to localhost only:
-
-- API health: <http://localhost:8080/actuator/health>
-- Angular app: <http://localhost:4200>
-- Retained React app: <http://localhost:5173>
-- Compile API: `POST /api/compiles`, `GET /api/compiles/{id}`, and `GET /api/compiles/{id}/pdf`
-- Health: <http://localhost:8080/actuator/health>
-- Prometheus metrics: <http://localhost:8080/actuator/prometheus>
-- Grafana: <http://localhost:3000> (user `admin`, password `local_dev_only_change_me`)
-- Prometheus UI: <http://localhost:9090>
-- Postgres: `localhost:5432` (database/user `resume_dev`, password `local_dev_only_change_me`)
-
-Project and compile APIs require a signed-in Google account. The API stores a stable Google subject ID and profile display fields, never the Google password or OAuth client secret. Project records and compile-job records are scoped to the signed-in account.
-- Kafka: `localhost:9094`
-
-## Deploy the API on one EC2 instance
-
-`compose.production.yaml` is separate from the local development Compose file. It runs Caddy, the API, PostgreSQL, Kafka, and the compile worker. Only Caddy publishes ports; PostgreSQL and Kafka stay on the private Compose network. The worker connects to a separate rootless Docker daemon, never the rootful daemon used to run this stack.
-
-On the EC2 host, keep the rootless Docker user service enabled across logout and reboot, then verify `docker context show` is `rootless` and `docker info --format '{{json .Runtimes}}'` includes `runsc`. Build the TeX image with that rootless Docker context so it is available to the compiler daemon:
-
-```sh
-docker build -f infra/latex/Dockerfile -t resume-texlive-sandbox:production infra/latex
-```
-
-Copy `.env.production.example` to `.env.production`, set the API host to the EC2 public DNS name, and replace every example secret. Set `ROOTLESS_DOCKER_SOCKET` to the rootless daemon socket and `ROOTLESS_DOCKER_GID` to the socket's group ID (`stat -c '%g' /run/user/1000/docker.sock`). Keep `.env.production` readable only by the deployment user. Add `https://<API_HOST>/login/oauth2/code/google` as the Google OAuth authorized redirect URI. Allow inbound TCP 80 and 443 in the EC2 security group; keep SSH restricted to your own IP and do not open 8080, 5432, or Kafka ports.
-
-Start the production stack with the rootful Docker CLI. The compiler image build above must use the rootless Docker CLI; the application stack uses rootful Docker but does not mount its socket into the worker:
-
-```sh
-sudo docker compose -f compose.production.yaml --env-file .env.production up --build -d
-sudo docker compose -f compose.production.yaml --env-file .env.production ps
-sudo docker compose -f compose.production.yaml --env-file .env.production logs --tail=100 caddy core-api compile-worker
-```
-
-Caddy obtains and renews the HTTPS certificate for `API_HOST` and proxies requests to the API. The production profile sets secure cross-site session cookies for the Vercel frontend. Compiler containers still have no network and use gVisor, but the rootless Docker service has aggregate resource limits rather than per-job CPU/memory limits; keep compile concurrency at one and retain the wall-clock timeout. Do not mount the rootful Docker socket into any application container.
-
-## Local load test
-
-The k6 script runs 12 compile jobs and 6 sequential version-save attempts against a local signed-in account by default. `COMPILE_ITERATIONS` can lower compile submissions when fewer than 12 remain in the hourly quota. It uses a chosen workspace/variant, so use a disposable local workspace with fewer than 90 saved versions. The compile workload stays below the default 20-per-hour limit. Install k6 separately; it is not a runtime dependency.
-
-In fish, paste the `Cookie` header value from your authenticated browser session into a hidden prompt, then run the script. Keep that session value local and unset it afterward:
-
-```fish
-read -s -P 'Cookie header (hidden): ' SESSION_COOKIE
-set -x SESSION_COOKIE $SESSION_COOKIE
-set -x PROJECT_ID 'your-local-project-uuid'
-set -x VARIANT main
-k6 run infra/load/k6-local.js
-set -e SESSION_COOKIE
-set -e PROJECT_ID
-set -e VARIANT
-```
-
-## BYOK AI tailoring
-
-The editor can ask OpenAI, Gemini, Anthropic, OpenRouter, Groq, DeepSeek, Mistral, Together AI, Fireworks AI, Cerebras, or xAI to propose a resume tailored to a pasted job description. For providers with a model-list API, choose **Load models** to populate the picker using the supplied key. Cerebras currently uses manual model ID entry. Manual entry remains available if a catalog is unavailable or does not list a model you need. Provider endpoints are fixed in the server; arbitrary URLs are not accepted.
-
-The API key is held in browser memory, sent to the app in the request body, and forwarded to the provider in an authorization header. It is not written to the database, Git, browser storage, logs, or metrics. The resume and job description are sent to the selected provider, so review that provider's data-handling terms before using real personal data. The app does not guarantee that an AI proposal is accurate: it instructs the model to preserve facts, but the user must review the diff. The local app uses localhost; any remote deployment must use HTTPS before users enter keys or resumes.
-
-Generating a proposal does not save or change a variant. After reviewing the diff, choose a new variant name to create a separate variant and save the proposal there. The source variant remains unchanged. Provider-specific model names, availability, request limits, and compatible features are controlled by each provider and may change.
-
-## Career Library
-
-The signed-in user can keep reusable career details in a private library. Each item has a category, a title, and free-form notes, so it can hold experience, projects, education, skills, achievements, and other information that may not belong in the current resume. Items are independent of resume projects and are available across the user's workspaces. This initial slice does not send library content to an AI provider; AI access and reuse in cover letters or recruiter messages will be added in later slices.
-
-## Persistent AI chat
-
-Signed-in users can save multiple AI chats and their messages, rename or delete chats, and save additional personal instructions for future turns. A provider and model are selected from the existing BYOK picker. The API key remains in browser memory and must be supplied again after a reload; it is never stored with chats. The app retains baseline factuality and safety instructions when it adds the user's custom instructions.
-
-For each turn, users can opt in to send the current resume draft and select specific Career Library items. The interface previews the selected content. Those context items are sent to the chosen provider for that turn, but the app does not copy them into the saved chat transcript. Chat messages and assistant replies are persisted in Postgres.
-
-When a workspace is selected, the assistant can list its variants, inspect saved version history and content, and compare versions. It can also prepare a new variant proposal. The proposal card shows the diff and requires an explicit confirmation before it creates a branch and saves a version. The API checks account ownership and verifies the source variant has not changed. The assistant cannot merge, apply changes to an existing variant, or compile documents from chat.
-
-The script reports request latency/failures and compile completion. Grafana shows compile queue depth, active compiles, queue wait and execution percentiles, version-save HTTP latency, and version conflicts. The worker uses two consumers and the API provisions two request-topic partitions, configurable through `COMPILE_WORKER_CONCURRENCY`. Run once as a baseline, make a targeted change only after identifying a bottleneck, then run the same workload again. Do not compare runs with different hardware, resume sizes, service counts, or load parameters.
-
-Submit a small compile job from another terminal:
-
-```sh
-curl -sS -X POST http://localhost:8080/api/compiles \
-  -H 'Content-Type: application/json' \
-  --data '{"engine":"PDFLATEX","source":"\\documentclass{article}\n\\begin{document}\nHello resume\\end{document}"}'
-```
-
-The response includes a job `id`. Poll its status until `SUCCEEDED`, then download the PDF:
-
-```sh
-curl -sS http://localhost:8080/api/compiles/ID_FROM_RESPONSE
-curl -f http://localhost:8080/api/compiles/ID_FROM_RESPONSE/pdf -o /tmp/resume.pdf
-file /tmp/resume.pdf
-```
-
-The default credentials are for local development only. To override them, set `POSTGRES_PASSWORD` and `GRAFANA_PASSWORD` in your shell before starting Compose. Do not reuse them outside local development. Persistent Compose volumes hold local database, Kafka, metrics, and Grafana data. Remove them with `docker compose down --volumes` when you want to reset the local stack.
-
-## Run checks without Docker
-
-```sh
-mvn verify
-```
-
-CI runs the normal Maven verification on pushes and pull requests. That includes unit tests for the container policy and API source-size checks. The hostile-input integration suite needs a running Docker daemon, the TeX sandbox image, and `runsc`; run it manually after the preparation steps:
-
-```sh
-mvn -Psandbox-security verify
-```
-
-The suite covers ordinary compilation, attempted host-file reads/writes, shell escape, a runaway TeX loop, and oversized temporary output. It is deliberately separate from the fast default test run because it launches real containers.
-
-## Current local shape
+PDF compilation runs asynchronously, so you can keep editing while the worker builds the preview.
 
 ```mermaid
 flowchart LR
-  Browser[React browser app] -->|Google session and CSRF token| API[Spring Boot core API]
-  API --> DB[(Postgres users, projects, compile ownership)]
-  API --> Git[Per-project bare JGit repositories]
-  API -->|job ID and engine only| K[Kafka KRaft]
-  K --> Worker[Compile worker]
-  Worker -->|fresh runsc container, no network| Tex[TeX Live sandbox]
-  Worker -->|result event| K
-  Worker -->|validated PDF| Volume[(Compile data volume)]
-  API -->|PDF/status| Volume
-  Prom[Prometheus] --> API
-  Grafana[Grafana] --> Prom
+    API["Spring Boot API"] -->|Queue job| Q["Kafka"]
+    Q --> W["Compile worker"]
+    W --> T["TeX Live in gVisor"]
 ```
 
-The user-facing version timeline follows each variant's own changes. A merge creates a two-parent Git commit, while the target timeline stays focused on its first-parent history. Comparing two saved versions returns a highlighted text diff. Applying a saved change previews the resulting target text, then creates a new version only after confirmation; overlapping edits are rejected without changing either variant. Merging variants previews non-overlapping changes and identifies overlapping line ranges for review; the user chooses which text to keep before a new merge version is saved. Both source and target heads are checked against the preview before saving. Reviewer links share one immutable saved version as a compiled PDF, expire within 30 days, and can be revoked by the owner. The owner sees valid link opens, including repeats and automated previews; visitor identifiers are not collected. Restoring an earlier version remains the undo path. The compiler currently accepts a single `main.tex` file and supports pdfLaTeX and XeLaTeX with shell escape disabled.
+The queue carries a job ID and compiler choice. The worker reads the source from a shared volume, streams it into a fresh sandbox and validates the resulting PDF. A Kafka event tells the API when the preview is ready.
 
-Source text is staged in a shared local volume and is not placed in Kafka; the worker deletes it after processing. An interrupted job can leave source behind. Compile status is held in API memory, and generated PDFs remain in the volume until it is removed. The API binds to localhost and remains for local development. Configurable MVP limits are 20 compile submissions per account per hour, 10 workspaces per account, 10 variants and 100 saved versions per workspace; source-size limits are 128 KiB per compile and 512 KiB per saved version. Compile usage counters are stored in Postgres. These caps do not replace deployment-level monitoring or a PDF retention policy. The provisioned Grafana dashboard shows API availability, request rate, and response-time percentiles once requests have been made.
+<details>
+<summary><strong>Git internals</strong> · concurrent saves, retries and merges</summary>
 
-## Decisions and limits
+Each save carries the commit the editor started from and an idempotency key. If two tabs edit the same variant, the first save advances the branch. The API rejects the stale save with HTTP 409. Retrying a successful save after a dropped response returns the original commit.
 
-See [the Phase 0 decision record](docs/decisions/0001-phase-zero.md), [the Phase 1 compile decision](docs/decisions/0002-compile-sandbox.md), [the BYOK AI decision](docs/decisions/0003-byok-ai-proposals.md), [the Career Library decision](docs/decisions/0004-career-library.md), [the persistent AI chat decision](docs/decisions/0005-persistent-ai-chat.md), [the AI workspace tools decision](docs/decisions/0006-ai-workspace-tools.md), and [the preview retention and workspace preference decision](docs/decisions/0007-preview-retention-and-workspace-preference.md). This local setup uses OAuth credentials from `.env`; it does not yet have a production secrets manager, TLS termination, durable compile status, or account deletion flow. Successful PDFs are retained by default. Set `COMPILE_RETAIN_ALL_PREVIEWS=false` to keep only each project's newest successful PDF plus PDFs referenced by active share links. This setting and the following limits are read by the API on startup, so changing `.env` and recreating `core-api` applies them without rebuilding the image: `COMPILE_MAX_PER_USER_PER_HOUR` (20), `COMPILE_MAX_SOURCE_BYTES` (131072), `MAX_PROJECTS_PER_USER` (10), `MAX_VARIANTS_PER_PROJECT` (10), and `MAX_VERSIONS_PER_PROJECT` (100). `SHARE_LINK_ENCRYPTION_SECRET` protects recoverable link tokens at rest. Keep its value stable across restarts and set a strong private value before deployment; if the key changes, existing links still work, but the owner must replace a link to copy it again. Existing PDFs already deleted under latest-only retention cannot be restored by switching retention back on.
+The API also supports applying a single change across variants and merging two branches. Both operations preview a three-way comparison before writing. A merge records both parents, while the timeline follows the first parent to keep each variant’s history readable.
 
-**Runtime risk:** mounting a rootful Docker socket into the worker gives a compromised worker root-equivalent control over the host. The compiler container is hardened with gVisor, but the current local Compose arrangement is not suitable for a public server. Before any public deployment, move the worker to a dedicated rootless runtime/host boundary and review it again.
+[Version store](src/main/java/dev/resumegit/workspace/versioning/JGitVersionStore.java) · [Concurrency and merge tests](src/test/java/dev/resumegit/workspace/versioning/GitVersionStoreTest.java)
+
+</details>
+
+<details>
+<summary><strong>Compiler isolation</strong> · running untrusted LaTeX</summary>
+
+Only the worker has access to the rootless Docker socket. Each compile runs as a non-root user with networking and shell escape disabled, a read-only root filesystem and bounded temporary storage. The worker stops TeX after 12 seconds and rejects PDFs over 20 MiB.
+
+The EC2 deployment runs one compile at a time. The rootless Docker daemon and its sandboxes share a systemd CPU and memory budget. The separate sandbox suite exercises file access, shell escape, runaway jobs and oversized output.
+
+[Container policy](src/main/java/dev/resumegit/workspace/compile/SandboxContainerPolicy.java) · [Compiler](src/main/java/dev/resumegit/workspace/compile/SandboxCompiler.java) · [Sandbox suite](src/test/java/dev/resumegit/workspace/compile/SandboxSecurityTest.java)
+
+</details>
+
+<details>
+<summary><strong>Deployment</strong> · hosting, observability and limits</summary>
+
+Vercel serves the Angular app. Caddy terminates HTTPS on a single AWS EC2 instance running the API, worker, PostgreSQL and Kafka under Docker Compose. The API is the sole Git writer. Repositories and PDFs live on disk, and each resume currently consists of one LaTeX file.
+
+The local Grafana dashboard separates queue wait from compile time and tracks save latency and conflicts through Micrometer and Prometheus. One local k6 run with three compile clients and one save client completed 12 compilations and six save attempts in 12.6 seconds. All 38 checks passed across 60 HTTP requests.
+
+[Production Compose](compose.production.yaml) · [Grafana dashboard](infra/grafana/dashboards/phase-zero.json) · [k6 workload](infra/load/k6-local.js)
+
+</details>
+
+---
+
+[Editor](frontend/src/app/features/editor) · [Backend](src/main/java/dev/resumegit/workspace) · [Design decisions](docs/decisions) · [Development and deployment](docs/engineering-guide.md)

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 386 82" role="img" aria-labelledby="name">
+  <title id="name">Branchet</title>
+  <g transform="translate(-6 0) scale(2)" stroke="#d5f6ab" stroke-linejoin="round">
+    <path d="M20 34V12" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M20 25C13 25 9 20.5 9 14.5 15 14.5 20 18.5 20 25Z" fill="#c4ee78" stroke-width="2.1"/>
+    <path d="M20 19C27 19 31 14.5 31 8.5 25 8.5 20 12.5 20 19Z" fill="#96ca65" stroke="#96ca65" stroke-width="1.8"/>
+    <circle cx="20" cy="7.5" r="2.2" fill="#d5f6ab" stroke="none"/>
+  </g>
+  <g fill="#f0f8ee" fill-rule="evenodd" transform="translate(70 15)">
+    <path d="M0 0H22C33 0 39 5 39 14Q39 22 32 25Q41 28 41 37C41 47 34 52 23 52H0ZM12 10V21H21Q27 21 27 15.5T21 10ZM12 31V42H22Q29 42 29 36.5T22 31Z"/>
+    <path d="M45 13H56V20Q59 12 69 12V24C60 23 57 27 57 35V52H45Z"/>
+    <path d="M70 41C70 33 76 30 85 28L95 26Q95 21 89 21Q83 21 81 26L71 23Q74 12 89 12C100 12 106 17 106 27V52H95V48Q91 53 83 53C75 53 70 48 70 41ZM95 34L87 36Q81 37 81 41Q81 45 86 45Q95 45 95 35Z"/>
+    <path d="M112 13H123V18Q127 12 135 12C145 12 150 18 150 28V52H138V30Q138 22 131 22T124 30V52H112Z"/>
+    <path d="M192 26L181 29Q179 22 173 22C162 22 162 43 173 43Q179 43 181 36L192 39Q189 53 173 53C146 53 146 12 173 12Q188 12 192 26Z"/>
+    <path d="M196 -2H208V17Q212 12 219 12C229 12 234 18 234 28V52H222V30Q222 22 215 22T208 30V52H196Z"/>
+    <path d="M276 36H249Q250 44 258 44Q264 44 266 40L276 43Q271 53 258 53C231 53 231 12 257 12Q278 12 276 36ZM249 28H265Q264 21 257 21Q251 21 249 28Z"/>
+    <path d="M283 3H295V13H304V23H295V37Q295 44 304 42V52Q283 56 283 38V23H277V13H283Z"/>
+  </g>
+</svg>
