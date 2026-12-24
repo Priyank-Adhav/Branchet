@@ -3,4 +3,5 @@
 .vscode
 target
 .env
+.env.production
 *.log
