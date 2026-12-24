@@ -1,9 +1,4 @@
-@if (auth.status() === 'loading') {
-  <main class="session-loading" aria-live="polite" aria-busy="true">
-    <span class="loading-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-    <span>Opening your workspace…</span>
-  </main>
-} @else if (auth.status() === 'signed-in') {
+@if (auth.status() === 'signed-in') {
   <app-workspace-shell />
 } @else {
   <router-outlet />
