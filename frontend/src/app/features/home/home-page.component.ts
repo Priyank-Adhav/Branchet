@@ -12,6 +12,7 @@ type ShowcaseView = 'variants' | 'history' | 'compare' | 'assistant';
   styleUrl: './home-page.component.scss',
 })
 export class HomePageComponent {
+  protected readonly menuOpen = signal(false);
   protected readonly selectedShowcase = signal<ShowcaseView>('variants');
 
   protected openShowcase(view: ShowcaseView): void {

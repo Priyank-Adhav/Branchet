@@ -1,0 +1,252 @@
+:host {
+  display: block;
+}
+.preview-kicker {
+  color: #718075;
+  font-size: 11px;
+  font-weight: 760;
+  letter-spacing: 0.105em;
+}
+.variant-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.variant-card {
+  display: flex;
+  min-height: 186px;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid #e3e9e0;
+  border-radius: 15px;
+  background: #fcfdfb;
+  box-shadow: 0 3px 10px rgb(28 45 32 / 3%);
+}
+.variant-backend {
+  border-color: #b9d49e;
+  background: linear-gradient(145deg, #fbfdf9, #eff7e8);
+  box-shadow: 0 0 0 2px rgb(153 190 118 / 13%);
+}
+.variant-ai {
+  background: linear-gradient(145deg, #fcfbff, #f3f0fa);
+}
+.variant-fullstack {
+  background: linear-gradient(145deg, #fcfdff, #eef4fa);
+}
+.variant-card-top,
+.variant-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.variant-symbol {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #e3e9df;
+  border-radius: 10px;
+  background: #fff;
+  color: #537743;
+  font: 700 12px var(--font-mono);
+}
+.variant-ai .variant-symbol {
+  color: #73549b;
+}
+.variant-fullstack .variant-symbol {
+  color: #527598;
+}
+.variant-updated,
+.variant-status {
+  color: #788779;
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: 0.08em;
+}
+.variant-updated {
+  color: #55743b;
+}
+.variant-card h3 {
+  margin: 18px 0 4px;
+  color: #25372a;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.variant-card > p {
+  margin: 0;
+  color: #718074;
+  font-size: 12px;
+}
+.variant-card-bottom {
+  margin-top: auto;
+  padding-top: 21px;
+  color: #718074;
+  font-size: 11px;
+}
+.variant-arrow {
+  color: #667b5d;
+  font-size: 17px;
+}
+.variant-differences {
+  margin-top: 34px;
+  padding: 21px 22px 18px;
+  border: 1px solid #e6ebe3;
+  border-radius: 15px;
+  background: #fafcf9;
+}
+.differences-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+.differences-heading h3 {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.shared-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #6d7e6e;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.shared-mark i,
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7aa453;
+  box-shadow: 0 0 0 3px #e7f0df;
+}
+.difference-table {
+  display: grid;
+}
+.difference-row {
+  display: grid;
+  grid-template-columns: 0.8fr 1.1fr 1.1fr 1.1fr;
+  gap: 14px;
+  align-items: center;
+  min-height: 49px;
+  border-top: 1px solid #e9eee7;
+  color: #59695d;
+  font-size: 12px;
+}
+.difference-row strong {
+  color: #334638;
+  font-weight: 680;
+}
+.difference-labels {
+  min-height: 30px;
+  border-top: 0;
+  color: #859087;
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: 0.07em;
+}
+.showcase-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 20px;
+  color: #6d7b70;
+  font-size: 11px;
+}
+.showcase-foot > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #4e654a;
+  font-weight: 650;
+}
+
+.difference-row b {
+  display: none;
+}
+@media (max-width: 800px) {
+  .variant-board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .variant-card {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 4px 10px;
+    min-height: 0;
+    padding: 14px;
+  }
+  .variant-card-top {
+    display: contents;
+  }
+  .variant-symbol {
+    grid-row: 1 / 3;
+  }
+  .variant-status,
+  .variant-updated,
+  .variant-arrow {
+    display: none;
+  }
+  .variant-card h3 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .variant-card > p,
+  .variant-card-bottom {
+    grid-column: 2;
+    color: #556455;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .variant-card-bottom {
+    padding-top: 3px;
+    font-weight: 600;
+  }
+  .variant-differences {
+    margin-top: 20px;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+  .differences-heading,
+  .showcase-foot {
+    flex-direction: column;
+    align-items: start;
+    gap: 6px;
+  }
+  .shared-mark,
+  .showcase-foot {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .difference-labels {
+    display: none;
+  }
+  .difference-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 0;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .difference-row strong {
+    font-size: 15px;
+  }
+  .difference-row span {
+    display: grid;
+    grid-template-columns: 5.5em 1fr;
+    gap: 8px;
+  }
+  .difference-row b {
+    display: block;
+    font-weight: 600;
+  }
+  .showcase-foot {
+    margin-top: 10px;
+  }
+}

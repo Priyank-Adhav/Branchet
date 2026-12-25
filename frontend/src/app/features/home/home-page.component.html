@@ -1,11 +1,20 @@
 <main class="home-page">
   <section class="hero" aria-labelledby="hero-title">
     <header class="hero-nav-wrap">
-      <nav class="hero-nav" aria-label="Main navigation">
+      <nav class="hero-nav" aria-label="Main navigation" #nav
+        (keydown.escape)="menuOpen() && menuButton.focus(); menuOpen.set(false)"
+        (document:click)="menuOpen() && !nav.contains($any($event.target)) && menuOpen.set(false)">
         <a class="brand" routerLink="/" aria-label="Branchet home">
           <img class="brand-symbol" src="/assets/branchet-mark.svg" alt="" /><span class="brand-name">Branchet</span>
         </a>
-        <div class="nav-links">
+        <button #menuButton class="menu-toggle" type="button" aria-controls="home-links"
+          [attr.aria-expanded]="menuOpen()" [attr.aria-label]="menuOpen() ? 'Close navigation' : 'Open navigation'"
+          (click)="menuOpen.set(!menuOpen())">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path [attr.d]="menuOpen() ? 'M5 5L19 19M5 19L19 5' : 'M3 7H21M3 12H21M3 17H21'" />
+          </svg>
+        </button>
+        <div class="nav-links" id="home-links" [class.open]="menuOpen()" (click)="menuOpen.set(false)">
           <a href="#workspace-preview" (click)="openShowcase('variants')">Workspace</a>
           <a href="#variants-heading">Variants</a>
           <a href="#library-heading">Career library</a>
@@ -67,7 +76,7 @@
   </section>
 
   <section class="closing-band" aria-labelledby="closing-heading">
-    <div class="closing-mark" aria-hidden="true">rw<span>↗</span></div>
+    <img class="closing-mark" src="/favicon.svg" alt="" />
     <div class="closing-copy"><span class="story-kicker">YOUR WORKSPACE, YOUR WAY</span><h2 id="closing-heading">Keep every application moving.</h2><p>Start with your resume. Save versions as you go. Bring your own AI provider when you’re ready.</p></div>
     <a routerLink="/login" class="closing-cta">Create your workspace <span aria-hidden="true">→</span></a>
   </section>
