@@ -20,11 +20,16 @@
   <a href="https://github.com/Priyank-Adhav/Branchet/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Priyank-Adhav/Branchet/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/variants.svg">
+    <img src="docs/assets/branchet-tour.webp" width="880" alt="Anika switches from her backend resume to her machine learning resume. The first bullet changes from Redis latency improvements to search ranking results.">
+  </picture>
+</p>
+
 For a backend role, you might lead with the latency you cut from a search API. For an ML role, you might lead with the ranking model behind it. Both belong on your resume, but only one gets the first line.
 
 Branchet keeps them in one workspace. Start from a shared draft, create a **variant** for each role, and give each one its own history. You can always get back to the exact wording you sent.
-
-![A draft branches into two resumes. The backend variant highlights API latency and the ML variant highlights ranking results.](docs/assets/variants.svg)
 
 ## Working with variants
 
