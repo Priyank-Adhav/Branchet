@@ -1,46 +1,37 @@
-    <section class="workspace-preview" id="workspace-preview" aria-label="Branchet feature preview">
-      <div class="showcase-frame">
-        <div class="preview-tabs" role="tablist" aria-label="Explore workspace features">
-          <button class="preview-tab" [class.active]="showcaseView() === 'variants'" id="tab-variants" type="button" role="tab" [attr.aria-selected]="showcaseView() === 'variants'" aria-controls="panel-variants" (click)="selectShowcase('variants')"><span class="tab-icon" aria-hidden="true">⑂</span> Variants</button>
-          <button class="preview-tab" [class.active]="showcaseView() === 'history'" id="tab-history" type="button" role="tab" [attr.aria-selected]="showcaseView() === 'history'" aria-controls="panel-history" (click)="selectShowcase('history')"><span class="tab-icon" aria-hidden="true">◷</span> History</button>
-          <button class="preview-tab" [class.active]="showcaseView() === 'compare'" #compareTab id="tab-compare" type="button" role="tab" [attr.aria-selected]="showcaseView() === 'compare'" aria-controls="panel-compare" (click)="selectShowcase('compare')"><span class="tab-icon" aria-hidden="true">↔</span> Compare</button>
-          <button class="preview-tab" [class.active]="showcaseView() === 'assistant'" id="tab-assistant" type="button" role="tab" [attr.aria-selected]="showcaseView() === 'assistant'" aria-controls="panel-assistant" (click)="selectShowcase('assistant')"><span class="tab-icon" aria-hidden="true">✳</span> AI chat</button>
-        </div>
-
-        @if (showcaseView() === 'variants') {
-          <div class="preview-window" id="panel-variants" role="tabpanel" aria-labelledby="tab-variants">
-            <div class="showcase-title-row"><div><span class="preview-kicker">ONE CAREER · DIFFERENT DIRECTIONS</span><h2>Keep each application focused.</h2><p>Build role-specific resumes side by side, with a clear place to make shared changes.</p></div><span class="sample-badge">SAMPLE WORKSPACE</span></div>
-            <app-variant-example />
-          </div>
-        } @else if (showcaseView() === 'history') {
-          <div class="preview-window" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
-            <div class="showcase-title-row"><div><span class="preview-kicker">BACKEND ENGINEER · MAIN VARIANT</span><h2>A timeline you can actually read.</h2><p>Save named versions, see what changed, and restore an earlier direction when you need it.</p></div><span class="history-count"><strong>12</strong><small>saved versions</small></span></div>
-            <div class="history-layout">
-              <div class="history-timeline">
-                <div class="history-row history-current"><span class="history-node"></span><div class="history-details"><div class="history-row-top"><strong>Added Kafka event processing</strong><time>Today · 10:42 AM</time></div><p>Clarified message delivery and retry handling in the project section.</p><span class="history-tag current-tag">CURRENT VERSION</span></div><span class="history-more">•••</span></div>
-                <div class="history-row"><span class="history-node"></span><div class="history-details"><div class="history-row-top"><strong>Tailored summary for backend roles</strong><time>Yesterday · 4:18 PM</time></div><p>Updated the opening summary and moved API work higher.</p><span class="history-tag">SUMMARY · EXPERIENCE</span></div><button class="history-action" type="button" (click)="showComparison(compareTab)">Compare</button></div>
-                <div class="history-row"><span class="history-node"></span><div class="history-details"><div class="history-row-top"><strong>Saved first resume draft</strong><time>Jun 12 · 9:06 AM</time></div><p>Started from the software engineer template.</p><span class="history-tag">INITIAL VERSION</span></div><button class="history-action" type="button" (click)="showComparison(compareTab)">View changes</button></div>
-              </div>
-              <aside class="history-side-note"><span class="note-icon">↶</span><strong>Going back is safe.</strong><p>Restore creates a new version, so this timeline stays intact.</p><span class="history-branch">main <i>·</i> 3 variants</span></aside>
-            </div>
-          </div>
-        } @else if (showcaseView() === 'compare') {
-          <div class="preview-window" id="panel-compare" role="tabpanel" aria-labelledby="tab-compare">
-            <div class="showcase-title-row"><div><span class="preview-kicker">BEFORE · AFTER</span><h2>Know exactly what you’re changing.</h2><p>Review a readable comparison before restoring a version or applying a change to another variant.</p></div><span class="diff-summary"><span>+2</span><span>−1</span></span></div>
-            <div class="diff-card">
-              <div class="diff-toolbar"><span class="diff-file-icon">TEX</span><strong>experience.tex</strong><span class="diff-variant">Backend engineer</span><span class="diff-view-switch"><b>Side by side</b><span>Unified</span></span></div>
-              <div class="diff-columns"><section class="diff-pane before-pane"><header><span>PREVIOUS VERSION</span><span>Jun 11</span></header><div class="diff-line context"><span>18</span><code>Built an API for internal tools.</code></div><div class="diff-line removed"><span>19</span><code>Improved service performance.</code></div><div class="diff-line context"><span>20</span><code>Worked with the product team.</code></div></section><section class="diff-pane after-pane"><header><span>UPDATED VERSION</span><span>Today</span></header><div class="diff-line context"><span>18</span><code>Built an API for internal tools.</code></div><div class="diff-line added"><span>19</span><code>Reduced p95 response time by 34%.</code></div><div class="diff-line added"><span>20</span><code>Added Kafka retries for failed events.</code></div><div class="diff-line context"><span>21</span><code>Worked with the product team.</code></div></section></div>
-              <footer class="diff-footer"><span><i class="diff-added-key"></i> Added <i class="diff-removed-key"></i> Removed</span><span>Review before applying</span></footer>
-            </div>
-          </div>
-        } @else {
-          <div class="preview-window" id="panel-assistant" role="tabpanel" aria-labelledby="tab-assistant">
-            <div class="showcase-title-row"><div><span class="preview-kicker">YOUR MODEL · YOUR CONTEXT</span><h2>An assistant that knows your work.</h2><p>Connect your own model, then give it useful context from your career library and resume variants.</p></div><span class="byok-badge"><i></i> BRING YOUR OWN KEY</span></div>
-            <div class="assistant-demo">
-              <aside class="assistant-context"><div class="context-heading"><span class="context-stack-icon">▤</span><div><strong>Career library</strong><small>Selected context</small></div><span class="context-more">•••</span></div><div class="context-item"><span class="context-check">✓</span><div><strong>Event platform</strong><small>Java · Spring Boot · Kafka</small></div></div><div class="context-item"><span class="context-check">✓</span><div><strong>Internship experience</strong><small>Backend APIs · PostgreSQL</small></div></div><div class="context-item muted-context"><span class="context-plus">＋</span><div><strong>More about you</strong><small>Projects, skills, achievements</small></div></div><div class="context-footer">Context stays in your account.</div></aside>
-              <div class="chat-demo"><div class="chat-top"><span class="assistant-avatar">✳</span><div><strong>Resume assistant</strong><small>Connected to your chosen model</small></div><span class="chat-menu">•••</span></div><div class="chat-messages"><div class="user-bubble">Can you tailor my summary for a backend role and use details from my event platform project?</div><div class="assistant-message"><span class="assistant-label">DRAFT SUGGESTION</span><p>Backend engineer experienced in building Java and Spring Boot services, with hands-on work on Kafka event flows and PostgreSQL-backed applications.</p><div class="assistant-context-tags"><span>Career library · Event platform</span><span>Variant · Backend engineer</span></div><button type="button" class="review-draft" (click)="showComparison(compareTab)">Review as a change <span>→</span></button></div></div><div class="chat-input"><span>Ask about your resume, experience, or a role…</span><button type="button" aria-label="Send message">↑</button></div></div>
-            </div>
-          </div>
-        }
-      </div>
-    </section>
+<section class="workspace-preview" id="workspace-preview" aria-label="Branchet feature preview">
+  <div class="preview-tabs" role="group" aria-label="Choose a feature">
+    @for (clip of clips; track clip.id) {
+      <button type="button" [attr.aria-pressed]="showcaseView() === clip.id"
+        (click)="showcaseView.set(clip.id)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="clip.icon" /></svg>
+        {{ clip.label }}
+      </button>
+    }
+  </div>
+  <figure>
+    <video #player loop muted playsinline preload="none" aria-describedby="clip-description"
+      [attr.aria-label]="current().label + ' demo'"
+      (fullscreenchange)="player.controls = player.matches(':fullscreen')"
+      (play)="playing.set(true)" (pause)="playing.set(false)"
+      (error)="failed.set(true)"
+      (timeupdate)="progress.set(player.duration ? player.currentTime / player.duration : 0)">
+    </video>
+    <div class="track"><div [style.transform]="'scaleX(' + progress() + ')'"></div></div>
+    <figcaption>
+      @if (!failed()) {
+        <button class="play" type="button" (click)="toggle(player)"
+          [attr.aria-label]="playing() ? 'Pause demo' : 'Play demo'">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <path [attr.d]="playing() ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M6 3l15 9-15 9z'" />
+          </svg>
+        </button>
+      }
+      <span id="clip-description" aria-live="polite">{{ current().description }}</span>
+      @if (!failed()) {
+        <button class="expand" [disabled]="!player.readyState" type="button" (click)="expand(player)" aria-label="View demo fullscreen">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" /></svg>
+        </button>
+      }
+    </figcaption>
+  </figure>
+</section>

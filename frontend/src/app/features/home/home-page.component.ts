@@ -1,8 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FeatureShowcaseComponent } from './feature-showcase.component';
+import { FeatureShowcaseComponent, type ShowcaseView } from './feature-showcase.component';
 
-type ShowcaseView = 'variants' | 'history' | 'compare' | 'assistant';
 
 @Component({
   selector: 'app-home-page',
