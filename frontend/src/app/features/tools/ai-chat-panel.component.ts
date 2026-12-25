@@ -38,6 +38,7 @@ export class AiChatPanelComponent implements OnChanges {
   protected readonly instructions = signal('');
   protected readonly savedInstructions = signal('');
   protected readonly chats = signal<AiConversation[]>([]);
+  protected readonly manageChat = signal(false);
   protected readonly activeChat = signal('');
   protected readonly chatTitle = signal('');
   protected readonly messages = signal<AiChatMessage[]>([]);
@@ -159,6 +160,7 @@ export class AiChatPanelComponent implements OnChanges {
   }
 
   protected async selectChat(id: string): Promise<void> {
+    this.manageChat.set(false);
     this.activeChat.set(id);
     const chat = this.chats().find(item => item.id === id);
     this.chatTitle.set(chat?.title || '');

@@ -21,6 +21,7 @@ export class CareerLibraryPanelComponent implements OnInit {
   protected readonly category = signal('EXPERIENCE');
   protected readonly title = signal('');
   protected readonly content = signal('');
+  protected readonly adding = signal(false);
   protected readonly editingId = signal('');
   protected readonly search = signal('');
   protected readonly loading = signal(true);
@@ -50,6 +51,7 @@ export class CareerLibraryPanelComponent implements OnInit {
   }
 
   protected reset(): void {
+    this.adding.set(false);
     this.editingId.set('');
     this.category.set('EXPERIENCE');
     this.title.set('');

@@ -4,4 +4,54 @@
 .settings-grid { display: grid; min-height: 0; grid-template-columns: 1fr 1fr; gap: 10px; overflow: auto; padding-right: 2px; }.field { display: grid; min-width: 0; align-content: start; gap: 5px; color: var(--ink); font-size: 12px; font-weight: 650; }.field input, .field select, .model-row input, .model-row select { min-width: 0; width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-raised); color: var(--ink); font-size: 12px; }.field small { color: var(--muted); font-size: 12px; font-weight: 450; line-height: 1.4; }.model-field { grid-column: 1 / -1; }.model-field > label { font-weight: 650; }.model-row { display: flex; align-items: center; gap: 5px; }.model-row select, .model-row input { flex: 1; }.model-row .quiet-button { flex: none; }.prompt-field { display: grid; grid-column: 1 / -1; gap: 7px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--soft); }.prompt-field h3 { margin: 0; font-size: 12px; }.prompt-field p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }.prompt-field textarea { width: 100%; min-height: 88px; resize: vertical; padding: 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-raised); color: var(--ink); font: 12px/1.5 var(--font-body); }.prompt-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }.setup-footer { display: flex; min-height: 38px; flex: none; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .chat-title-row { display: flex; flex: none; align-items: center; gap: 4px; }.chat-title-row input { width: min(190px, 50%); height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: var(--soft); color: var(--ink); font-size: 12px; }.messages { display: flex; min-height: 100px; flex: 1; flex-direction: column; gap: 8px; overflow: auto; padding: 7px 3px; }.chat-empty { display: grid; min-height: 100px; flex: 1; align-content: center; justify-items: center; gap: 6px; color: var(--ink); text-align: center; }.chat-empty strong { font-size: 13px; }.chat-empty p { max-width: 270px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }.message { width: fit-content; max-width: 95%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px 12px 12px 4px; background: var(--surface-raised); color: var(--ink); font-size: 12px; }.message.user-message { align-self: flex-end; border-color: color-mix(in srgb, var(--lime) 55%, var(--line)); border-radius: 12px 12px 4px 12px; background: var(--soft); }.message header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }.message header strong { font-size: 12px; }.message time { color: var(--muted); font-size: 12px; }.activity, .proposal { display: grid; gap: 6px; align-self: stretch; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink); font-size: 12px; }.activity strong { font-size: 12px; }.activity span { color: var(--muted); }.proposal { background: var(--card); }.proposal-label { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }.proposal h3 { margin: 0; font-size: 12px; }.proposal p { margin: 0; color: var(--muted); line-height: 1.45; }.proposal details summary { cursor: pointer; font-weight: 650; }.proposal pre { max-height: 120px; overflow: auto; padding: 7px; border-radius: 7px; background: var(--soft); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; }.proposal > div { display: flex; gap: 6px; }.assistant-wait { align-self: flex-start; color: var(--muted); font-size: 12px; }
 .composer { display: grid; flex: none; gap: 6px; padding: 7px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); }.context-line { display: flex; min-height: 25px; align-items: center; gap: 5px; overflow: hidden; }.context-line > span:first-child { flex: none; color: var(--muted); font-size: 12px; }.context-chip { max-width: 120px; overflow: hidden; padding: 4px 7px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }.context-picker { display: grid; max-height: 100px; gap: 4px; overflow: auto; padding: 7px; border-radius: 8px; background: var(--soft); }.context-picker label { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 12px; }.context-picker input { accent-color: var(--ink); }.context-picker > span { color: var(--muted); font-size: 12px; }.context-preview { color: var(--muted); font-size: 12px; }.context-preview summary { cursor: pointer; }.context-preview p { margin: 5px 0; color: var(--muted); line-height: 1.45; }.context-preview strong { color: var(--ink); }.message-input { width: 100%; min-height: 58px; max-height: 120px; resize: vertical; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); color: var(--ink); font: 12px/1.5 var(--font-body); }.composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 5px; }.composer-actions span { color: var(--muted); font-size: 12px; }
-@media (max-width: 850px) { .ai-panel { padding: 10px; }.settings-grid { grid-template-columns: 1fr; }.model-field, .prompt-field { grid-column: auto; }.chat-heading { align-items: flex-start; flex-direction: column; }.chat-heading-actions { width: 100%; flex-wrap: wrap; }.chat-heading-actions select { max-width: unset; flex: 1; } }
+
+.manage-chat { display: none; }
+@media (max-width: 850px) {
+  .ai-panel { padding: 10px; gap: 8px; overflow-y: auto; overflow-wrap: anywhere; }
+  .ai-panel button { min-height: 42px; font-size: 13px; }
+  .ai-panel :is(select, input:not([type="checkbox"]), textarea) {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .tool-heading, .setup-heading-actions, .model-row, .prompt-footer, .setup-footer,
+  .message header, .proposal > div { flex-wrap: wrap; }
+  .tool-heading, .settings-grid, .chat-heading, .messages > * { flex-shrink: 0; }
+  .settings-grid, .field, .prompt-field, .composer, .proposal, .activity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-grid { overflow: visible; min-height: auto; gap: 14px; padding: 0; }
+  .field, .prompt-field h3, .chat-empty strong, .tool-error { font-size: 15px; }
+  .field small, .tool-heading p, .prompt-field p, .prompt-footer, .setup-footer,
+  .chat-empty p, .assistant-wait { font-size: 13px; line-height: 1.5; }
+  .model-row :is(input, select) { flex-basis: 100%; }
+  .model-row button { flex: 1 0 auto; }
+  .prompt-field textarea { min-height: 140px; }
+  .setup-footer { padding-top: 10px; }
+  .setup-footer .primary-button { flex: 1 0 auto; }
+  .chat-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .chat-heading > div:first-child span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .manage-chat { display: block; }
+  .chat-heading-actions { grid-column: 1 / -1; }
+  .chat-heading-actions select { max-width: none; flex: 1; }
+  .chat-title-row:not(.expanded) { display: none; }
+  .chat-title-row input { flex: 1; }
+  .messages { min-height: 150px; padding: 4px 0; gap: 12px; }
+  .message { font-size: 15px; max-width: 100%; }
+  .user-message { max-width: 92%; }
+  .proposal, .activity, .proposal h3 { font-size: 14px; }
+  .proposal summary, .context-preview summary { padding: 10px 0; }
+  .proposal pre { max-height: 30dvh; font-size: 13px; }
+  .composer { gap: 3px; }
+  .context-line { overflow-x: auto; }
+  .context-chip { flex: none; }
+  .context-line button { position: sticky; right: 0; flex: none; background: var(--surface-raised); }
+  .context-picker { max-height: 24dvh; }
+  .context-picker label { min-height: 40px; font-size: 14px; }
+  .context-picker input { flex: none; width: 18px; height: 18px; }
+  .context-preview { font-size: 13px; max-height: max(80px, 24dvh); overflow-y: auto; }
+  .message-input { min-height: 60px; }
+  .composer-actions { margin-top: 4px; }
+  .composer-actions span { line-height: 1.4; }
+  .composer-actions button { flex: none; }
+}

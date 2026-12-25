@@ -1,8 +1,9 @@
 <section class="tool-panel library-panel" aria-label="Career Library">
   <header class="library-heading"><div><h2>Career Library</h2><p>Keep the facts you may want to reuse in resumes and applications.</p></div><span class="item-count">{{ entries().length }} items</span></header>
   @if (error()) { <div class="tool-error" role="alert">{{ error() }}</div> }
-  <div class="library-layout">
+  <div class="library-layout" [class.show-form]="adding() || editingId()">
     <section class="entry-list" aria-label="Saved career details">
+      <button class="add-entry" type="button" [disabled]="busy()" (click)="adding.set(true)">＋ Add item</button>
       <label class="search-field"><span>Search library</span><input type="search" placeholder="Search details" [value]="search()" (input)="search.set($any($event.target).value)" /></label>
       @if (loading()) { <div class="library-empty" role="status">Loading library…</div> }
       @else if (!filteredEntries.length) { <div class="library-empty">{{ search() ? 'No matching entries.' : 'Your saved details will appear here.' }}</div> }
@@ -17,7 +18,7 @@
       <label class="field">Category<select [value]="category()" (change)="category.set($any($event.target).value)">@for (item of categories; track item) { <option [value]="item">{{ item }}</option> }</select></label>
       <label class="field">Title<input maxlength="120" placeholder="Backend internship at Acme" [value]="title()" (input)="title.set($any($event.target).value)" /></label>
       <label class="field">Details<textarea maxlength="20000" placeholder="Dates, context, contributions, outcomes, or notes to reuse later." [value]="content()" (input)="content.set($any($event.target).value)"></textarea></label>
-      <div class="form-actions"><button class="library-submit" type="submit" [disabled]="busy() || !title().trim() || !content().trim()">{{ busy() ? 'Saving…' : editingId() ? 'Save changes' : 'Add item' }}</button>@if (editingId()) { <button class="cancel-edit" type="button" [disabled]="busy()" (click)="reset()">Cancel</button> }</div>
+      <div class="form-actions"><button class="library-submit" type="submit" [disabled]="busy() || !title().trim() || !content().trim()">{{ busy() ? 'Saving…' : editingId() ? 'Save changes' : 'Add item' }}</button><button class="cancel-edit" [class.add-cancel]="!editingId()" type="button" [disabled]="busy()" (click)="reset()">Cancel</button></div>
     </form>
   </div>
 </section>

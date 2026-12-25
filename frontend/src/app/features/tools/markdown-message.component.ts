@@ -1,9 +1,11 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ViewEncapsulation } from '@angular/core';
 
 @Component({
   selector: 'app-markdown-message',
   standalone: true,
   template: '<div class="markdown-content" [innerHTML]="html"></div>',
+  // Markdown descendants are inserted via innerHTML. Scope their styles in SCSS.
+  encapsulation: ViewEncapsulation.None,
   styleUrl: './markdown-message.component.scss',
 })
 export class MarkdownMessageComponent {
