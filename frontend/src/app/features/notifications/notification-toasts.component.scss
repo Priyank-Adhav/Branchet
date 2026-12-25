@@ -11,5 +11,10 @@
 .toast-dismiss:hover { background: var(--soft); color: var(--ink); }
 .toast-dismiss:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 @keyframes toast-enter { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 600px) { :host { top: 56px; right: 10px; width: calc(100vw - 20px); } }
+@media (max-width: 850px) {
+  :host { top: max(10px, env(safe-area-inset-top)); right: 10px; width: min(410px, calc(100vw - 20px)); }
+  .toast { grid-template-columns: 28px minmax(0, 1fr) 44px; padding: 6px 6px 6px 10px; }
+  .toast-copy { max-height: 28dvh; overflow: auto; font-size: 14px; }
+  .toast-dismiss { width: 44px; height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

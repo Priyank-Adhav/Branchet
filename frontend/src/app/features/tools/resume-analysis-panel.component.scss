@@ -1,3 +1,29 @@
 :host { display: flex; min-width: 0; min-height: 0; flex: 1; overflow: hidden; } :host([hidden]) { display: none!important; }
 .analysis-panel { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; gap: 10px; overflow: auto; padding: 13px 15px; background: var(--card); color: var(--ink); }.tool-heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; }.tool-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.035em; }.tool-heading p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }.analyze-button { min-height: 31px; flex: none; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--card); font-size: 12px; font-weight: 650; cursor: pointer; }.analyze-button:hover:not(:disabled) { background: var(--lime); color: var(--charcoal); }.analyze-button:disabled { opacity: .45; cursor: not-allowed; }.job-description { display: grid; flex: none; gap: 4px; color: var(--ink); font-size: 12px; font-weight: 650; }.job-description textarea { min-height: 94px; resize: vertical; padding: 8px 9px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface-raised); color: var(--ink); font: 12px/1.5 var(--font-body); }.tool-error { padding: 8px 10px; border: 1px solid var(--danger-line); border-radius: 8px; background: var(--danger-bg); color: var(--danger); font-size: 12px; }.analysis-empty { display: grid; min-height: 130px; flex: 1; align-content: center; justify-items: center; gap: 9px; color: var(--muted); font-size: 12px; text-align: center; }.analysis-empty strong { color: var(--ink); font-size: 12px; }.analysis-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: var(--lime); color: var(--charcoal); font-size: 17px; }.checks-list { display: grid; gap: 0; }.check-row { display: flex; align-items: flex-start; gap: 9px; padding: 10px 0; border-bottom: 1px solid var(--line); }.check-status { display: grid; width: 20px; height: 20px; flex: none; place-items: center; border-radius: 50%; background: var(--lime); color: var(--charcoal); font-size: 12px; font-weight: 700; }.check-status.needs-review { background: #e7bc72; }.check-row > div { min-width: 0; flex: 1; }.check-row strong { color: var(--ink); font-size: 12px; }.check-row p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }.check-label { flex: none; color: var(--muted); font-size: 12px; }.analysis-note { margin: auto 0 0; padding-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.45; }.match-summary { display: flex; align-items: baseline; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--soft); }.match-summary strong { color: var(--ink); font-size: 26px; font-weight: 500; letter-spacing: -.05em; }.match-summary span { color: var(--muted); font-size: 12px; }.match-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }.match-columns section { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); }.match-columns h3 { margin: 0 0 7px; font-size: 12px; }.match-columns ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }.match-columns li { padding: 4px 7px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 12px; }.match-columns p { margin: 0; color: var(--muted); font-size: 12px; }
-@media (max-width: 650px) { .match-columns { grid-template-columns: 1fr; }.tool-heading { align-items: flex-start; flex-direction: column; } }
+
+.analysis-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.job-description { grid-column: 1 / -1; }
+.analyze-button { grid-area: 1 / 2; }
+@media (max-width: 850px) {
+  .analysis-panel { padding: 14px; gap: 14px; overflow-wrap: anywhere; }
+  .analysis-controls, .match-columns, .job-description { grid-template-columns: minmax(0, 1fr); }
+  .analyze-button { grid-area: auto; min-height: 44px; border-radius: 12px; font-size: 15px; }
+  .job-description textarea { min-width: 0; min-height: clamp(110px, 20dvh, 220px); font-size: 16px; }
+  .tool-heading p, .job-description, .tool-error, .analysis-empty, .analysis-empty strong,
+  .check-row p, .match-summary span, .match-columns p, .match-columns li {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .check-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px 9px; padding: 14px 0; }
+  .check-label { grid-column: 2; font-size: 13px; font-weight: 650; }
+  .check-row strong, .match-columns h3 { font-size: 15px; }
+  .analysis-note { font-size: 13px; }
+  .match-summary { flex-wrap: wrap; gap: 4px 10px; }
+  .match-columns section { padding: 14px; }
+  .match-columns li { max-width: 100%; padding: 5px 10px; border-radius: 10px; }
+}
