@@ -1,29 +1,29 @@
 <main class="dashboard" aria-labelledby="dashboard-title">
-  <section class="welcome-row">
+  <header class="welcome-row">
     <div>
-      <h1 id="dashboard-title">Welcome back<span class="period">.</span></h1>
-      <p class="welcome-detail">Your resume work, all in one place.</p>
+      <h1 id="dashboard-title">Your resumes</h1>
+      @if (!loading && !error && cards.length) {
+        <ul class="summary-strip" aria-label="Resume activity">
+          <li><strong>{{ cards.length }}</strong> {{ cards.length === 1 ? 'resume' : 'resumes' }}</li>
+          <li><strong>{{ totalVariants }}</strong> {{ totalVariants === 1 ? 'variant' : 'variants' }}</li>
+          <li><strong>{{ totalVersions }}</strong> {{ totalVersions === 1 ? 'saved version' : 'saved versions' }}</li>
+          @if (totalVersions) {
+            <li>Last saved {{ latestSaveLabel }}</li>
+          }
+        </ul>
+      }
     </div>
-    <button class="primary-button new-resume-button" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">
-      <span aria-hidden="true">＋</span> New resume
-    </button>
-  </section>
-
-  <section class="summary-strip" aria-label="Your resume counts">
-    <div class="summary-item"><strong>{{ cards.length }}</strong><span>{{ cards.length === 1 ? 'Resume' : 'Resumes' }}</span></div>
-    <span class="summary-divider" aria-hidden="true"></span>
-    <div class="summary-item"><strong>{{ totalVariants }}</strong><span>{{ totalVariants === 1 ? 'Variant' : 'Variants' }}</span></div>
-    <span class="summary-divider" aria-hidden="true"></span>
-    <div class="summary-item"><strong>{{ totalVersions }}</strong><span>{{ totalVersions === 1 ? 'Saved version' : 'Saved versions' }}</span></div>
-    <span class="summary-latest"><span>Last saved</span><strong>{{ latestSaveLabel }}</strong></span>
-  </section>
+    @if (cards.length || error) {
+      <button class="primary-button new-resume-button" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none">
+          <path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        New resume
+      </button>
+    }
+  </header>
 
   @if (error) { <div class="error-banner" role="alert">{{ error }}</div> }
-
-  <div class="section-heading">
-    <div><h2>Your resumes <span>{{ cards.length.toString().padStart(2, '0') }}</span></h2></div>
-    @if (cards.length) { <button class="quiet-button" type="button" (click)="createFormOpen.set(true)" [disabled]="busy">Create another <span aria-hidden="true">↗</span></button> }
-  </div>
 
   @if (loading) {
     <div class="workspace-loading" role="status"><span class="loading-mark"><i></i><i></i><i></i></span> Loading your resumes…</div>
