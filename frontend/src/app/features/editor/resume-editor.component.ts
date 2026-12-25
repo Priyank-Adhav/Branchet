@@ -1,5 +1,5 @@
 import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ApiClient } from '../../core/api/api-client.service';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,25 +16,28 @@ import { ShareLinksPanelComponent } from '../tools/share-links-panel.component';
 import { VariantPickerComponent } from './variant-picker.component';
 import { NotificationToastsComponent } from '../notifications/notification-toasts.component';
 
-type EditorPanel = 'editor' | 'ai-chat' | 'job-match' | 'ats' | 'history' | 'library' | 'sharing';
+import { MobileHeaderComponent } from './mobile-header.component';
+import { MobileDockComponent, type EditorPanel } from './mobile-dock.component';
 
 @Component({
   selector: 'app-resume-editor',
   standalone: true,
-  imports: [DatePipe, LatexEditorComponent, PdfPreviewComponent, AiChatPanelComponent, CareerLibraryPanelComponent, ResumeAnalysisPanelComponent, ShareLinksPanelComponent, VariantPickerComponent, NotificationToastsComponent],
+  imports: [DatePipe, NgTemplateOutlet, MobileHeaderComponent, MobileDockComponent, LatexEditorComponent, PdfPreviewComponent, AiChatPanelComponent, CareerLibraryPanelComponent, ResumeAnalysisPanelComponent, ShareLinksPanelComponent, VariantPickerComponent, NotificationToastsComponent],
   templateUrl: './resume-editor.component.html',
-  styleUrl: './resume-editor.component.scss',
+  styleUrls: ['./resume-editor.component.scss', './workspace-navigation.scss'],
 })
 export class ResumeEditorComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) project!: Project;
   @Output() back = new EventEmitter<void>();
   @Output() signOut = new EventEmitter<void>();
+  @ViewChild(MobileHeaderComponent) private mobileHeader?: MobileHeaderComponent;
   @ViewChild(LatexEditorComponent) private latexEditor?: LatexEditorComponent;
 
   private readonly api = inject(ApiClient);
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
   protected readonly panel = signal<EditorPanel>('editor');
+  protected readonly previewOpen = signal(false);
   protected readonly panelRatio = signal(46);
   protected readonly accountOpen = signal(false);
   protected readonly sharing = signal(false);
@@ -246,7 +249,7 @@ export class ResumeEditorComponent implements OnChanges, OnDestroy {
     if (this.changed && !window.confirm('Replace the current draft with this saved version?')) return;
     this.source.set(version.content);
     void this.loadSavedPreview(version.content);
-    this.panel.set('editor');
+    this.selectPanel('editor');
   }
 
   protected diffClass(line: string): string {
@@ -325,6 +328,19 @@ export class ResumeEditorComponent implements OnChanges, OnDestroy {
     return this.diffLines.map(content => ({ content, type: this.diffClass(content) }));
   }
 
+  protected togglePreview(): void {
+    this.previewOpen.update(open => !open);
+    this.searchOpen.set(false);
+    this.accountOpen.set(false);
+  }
+
+  protected selectPanel(panel: EditorPanel): void {
+    this.previewOpen.set(false);
+    this.searchOpen.set(false);
+    this.accountOpen.set(false);
+    this.panel.set(panel);
+  }
+
   protected jumpToSection(section: string): void {
     const position = this.source().indexOf('\\section{' + section + '}');
     if (position >= 0) this.latexEditor?.reveal(position);
@@ -339,16 +355,15 @@ export class ResumeEditorComponent implements OnChanges, OnDestroy {
       return;
     }
     this.error.set('');
-    this.panel.set('editor');
-    this.latexEditor?.reveal(position);
-    this.searchOpen.set(false);
+    this.selectPanel('editor');
+    requestAnimationFrame(() => this.latexEditor?.reveal(position));
   }
 
   @HostListener('document:keydown', ['$event'])
   protected handleShortcut(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      this.searchOpen.set(true);
+      if (!this.mobileHeader?.openSearchIfVisible()) this.searchOpen.set(true);
     }
     if (event.key === 'Escape') {
       this.searchOpen.set(false);
@@ -376,7 +391,7 @@ export class ResumeEditorComponent implements OnChanges, OnDestroy {
       await this.loadSavedPreview(restored.content);
       await this.refreshHistory();
       this.showSuccess('Earlier version restored as a new saved version.');
-      this.panel.set('editor');
+      this.selectPanel('editor');
     } catch (reason) {
       this.error.set(this.message(reason, 'Could not restore that version.'));
     } finally {

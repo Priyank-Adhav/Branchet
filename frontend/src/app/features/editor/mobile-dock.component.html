@@ -1,0 +1,37 @@
+<nav aria-label="Resume tools" #dock
+  (keydown.escape)="expanded.set(false); more.focus()"
+  (focusout)="!dock.contains($any($event.relatedTarget)) && $event.relatedTarget && expanded.set(false)">
+  @if (expanded()) {
+    <div class="dismiss" aria-hidden="true" (click)="expanded.set(false)"></div>
+  }
+  <div class="pill" [class.dragging]="dragPosition() !== null"
+    (pointerdown)="startDrag($event)" (pointermove)="moveDrag($event)"
+    (pointerup)="endDrag($event)" (pointercancel)="endDrag($event, true)"
+    (lostpointercapture)="endDrag($event, true)">
+    <span class="selection" aria-hidden="true" [style.translate]="position() * 100 + '%'"></span>
+    @for (tab of tabs; track tab.id) {
+      <button type="button" [attr.aria-current]="active() === tab.id ? 'page' : null"
+        [attr.data-index]="$index" [class.selected]="highlighted() === $index"
+        (click)="tap($event, tab.id)" [class.building]="tab.id === 'pdf' && building()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tab.path" /></svg>
+        <span>{{ tab.id === 'pdf' && building() ? 'Building' : tab.label }}</span>
+      </button>
+    }
+    <button #more type="button" [attr.aria-expanded]="expanded()" aria-controls="extra-tools"
+      [attr.data-index]="tabs.length" [class.selected]="highlighted() === tabs.length" (click)="tap($event, 'more')">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="dots">
+        <circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/>
+      </svg>
+      <span>More</span>
+    </button>
+  </div>
+  <div id="extra-tools" [class.open]="expanded()" [attr.inert]="expanded() ? null : ''">
+    @for (tool of tools; track tool.id) {
+      <button type="button" [attr.aria-current]="active() === tool.id ? 'page' : null"
+        (click)="select(tool.id); more.focus()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tool.path" /></svg>
+        {{ tool.label }}
+      </button>
+    }
+  </div>
+</nav>

@@ -1,0 +1,166 @@
+:host { display: none; }
+
+@media (max-width: 850px) {
+  :host {
+    display: block;
+    flex: none;
+    align-self: center;
+    width: min(calc(100% - 12px), 440px);
+    margin: 2px 0 4px;
+    position: relative;
+    z-index: 6;
+  }
+}
+
+nav, .pill { position: relative; }
+.pill, #extra-tools {
+  background: color-mix(in srgb, var(--surface-raised) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent);
+  box-shadow: 0 4px 14px rgb(10 32 18 / 12%), inset 0 1px 0 rgb(255 255 255 / 16%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  backdrop-filter: blur(16px) saturate(130%);
+}
+
+.pill {
+  display: grid;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-radius: 999px;
+  padding: 4px;
+}
+
+button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 650;
+  touch-action: manipulation;
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+
+.pill button {
+  > * { pointer-events: none; }
+  flex-direction: column;
+  justify-content: center;
+  padding: 5px 0;
+  min-height: 50px;
+  border-radius: 999px;
+  font-size: clamp(11px, 3.1vw, 12px);
+  line-height: 1.25;
+}
+
+svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dots { fill: currentColor; stroke: none; }
+.building::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 10px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.selection {
+  // Individual translate runs before scale, keeping travel independent of the press effect.
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / 5);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lime) 38%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-deep) 22%, transparent);
+}
+
+.pill .selected { font-weight: 800; }
+.pill.dragging button { cursor: grabbing; }
+.pill.dragging .selection {
+  transition-property: scale;
+  scale: 1.06 1.04;
+  box-shadow: 0 3px 10px rgb(10 32 18 / 15%);
+}
+.pill [aria-expanded="true"] .dots { transform: rotate(90deg); }
+.dismiss { position: fixed; inset: 0; }
+#extra-tools {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(240px, 100%);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 6px;
+  transform-origin: bottom right;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(7px) scale(.94);
+
+  &.open {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+
+  button {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px;
+    gap: 12px;
+    border-radius: 16px;
+    font-size: 15px;
+    &:active, &[aria-current] { background: var(--accent-soft); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .selection {
+    transition: translate 310ms cubic-bezier(.25, .85, .32, 1),
+                scale 240ms cubic-bezier(.2, .85, .32, 1.4);
+  }
+  .pill:not(.dragging):has(button:active) .selection {
+    scale: .94 .91;
+    transition-duration: 310ms, 75ms;
+  }
+  .pill button { transition: font-weight 180ms ease; }
+  .pill svg {
+    transition: scale 160ms ease, translate 160ms ease, transform 220ms ease;
+  }
+  .pill .selected svg {
+    scale: 1.08;
+    translate: 0 -1px;
+    transition: scale 300ms cubic-bezier(.2, .9, .32, 1.55) 55ms,
+                translate 280ms cubic-bezier(.2, .9, .32, 1.55) 55ms,
+                transform 220ms ease;
+  }
+  .pill:not(.dragging) button:active svg {
+    scale: .88;
+    translate: 0 1px;
+    transition: scale 70ms ease, translate 70ms ease, transform 220ms ease;
+  }
+  #extra-tools {
+    transition: opacity 120ms ease, transform 150ms ease, visibility 0s 150ms;
+    &.open {
+      transition: opacity 130ms ease, transform 230ms cubic-bezier(.2, .9, .3, 1.25);
+    }
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .pill button { flex-direction: row; min-height: 44px; }
+  .pill svg { width: 17px; }
+}

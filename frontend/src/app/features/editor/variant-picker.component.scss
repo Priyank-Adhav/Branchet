@@ -16,4 +16,9 @@
 .picker-option-current .picker-option-mark { background: var(--lime); color: var(--charcoal); }
 .picker-option-name { overflow: hidden; flex: 1; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .picker-current-label { flex: none; color: var(--muted); font-size: 12px; }
-@media (max-width: 600px) { .picker-trigger { min-width: 58px; max-width: 88px; gap: 5px; padding-inline: 7px; } }
+@media (max-width: 850px) {
+  .picker-trigger { min-width: 64px; max-width: min(36vw, 160px); height: 38px; gap: 5px; font-size: 13px; }
+  .picker-menu { right: -40px; left: auto; width: min(270px, calc(100vw - 36px)); }
+  .picker-list { max-height: min(300px, 100dvh - 185px); }
+  .picker-option { min-height: 44px; }
+}

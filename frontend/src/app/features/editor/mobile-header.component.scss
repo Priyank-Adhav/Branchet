@@ -1,0 +1,154 @@
+:host { display: none; }
+@media (max-width: 850px) {
+  :host { display: block; flex: none; }
+}
+
+header, .heading, .account, button {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 5px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--card);
+  box-shadow: 0 2px 8px #102b1908;
+}
+button {
+  flex: none;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+  &:active:not(:disabled) { scale: .96; }
+  &:disabled { opacity: .5; cursor: default; }
+}
+svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.home img { background: #e8efe4; border-radius: 12px; }
+.document {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+  padding-left: 3px;
+  strong { font-size: 18px; letter-spacing: -.055em; font-weight: 800; line-height: 1.1; }
+  span { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 12px; color: var(--muted); }
+  b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+  b:last-of-type { flex: none; max-width: 42%; color: var(--ink); font-weight: 700; }
+  svg { width: 14px; height: 14px; }
+}
+.save { position: relative; }
+.pending::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent-deep);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+.dots, .compile svg { fill: currentColor; stroke: none; }
+.compile {
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--charcoal);
+  font-size: 13px;
+  span { display: none; }
+}
+@media (min-width: 390px) {
+  .compile { padding: 0 14px 0 10px; }
+  .compile span { display: inline; }
+  .compile svg { width: 17px; }
+}
+.spinner {
+  width: 17px;
+  height: 17px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+dialog {
+  width: min(100%, 500px);
+  max-width: 100%;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: none;
+  border-radius: 26px 26px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  &::backdrop { background: rgb(7 22 13 / 42%); }
+}
+section { padding: 14px 18px max(20px, env(safe-area-inset-bottom)); }
+.heading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+  button { background: var(--soft); border-radius: 50%; }
+}
+h2 { margin: 0; font-size: 21px; letter-spacing: -.04em; }
+small, p { display: block; font-size: 14px; color: var(--muted); font-weight: 500; }
+.row {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 12px;
+  min-height: 50px;
+  font-size: 15px;
+  text-align: left;
+  span { flex: 1; }
+  small { margin-top: 2px; }
+  &:active, &.current { background: var(--soft); }
+}
+.current { margin-bottom: 6px; }
+.account {
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 12px;
+  strong { margin-right: auto; }
+  button { padding-inline: 12px; background: var(--soft); }
+}
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 16px;
+}
+.primary { width: 100%; background: var(--ink); color: var(--card); min-height: 48px; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: rise 210ms cubic-bezier(.2,.8,.3,1); }
+  .spinner { animation: spin .8s linear infinite; }
+  @keyframes rise { from { transform: translateY(32px); opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+}

@@ -1,9 +1,18 @@
 <main class="editor-screen" aria-labelledby="project-title">
+  <app-mobile-header
+    [name]="project.name" [variant]="variant()" [variants]="variants()"
+    [busy]="loading() || busy()" [canSave]="canSave" [compiling]="isCompiling"
+    [canCompile]="!busy() && !loading() && !isCompiling && !!source().trim()"
+    [(note)]="versionMessage" [(newName)]="newVariantName" [(query)]="searchQuery"
+    (home)="goBack()" (save)="saveVersion()" (compile)="compile()"
+    (share)="selectPanel('sharing')" (download)="downloadSource()" (signOut)="signOut.emit()"
+    (switchVariant)="switchVariant($event)" (create)="createVariant()" (find)="findInSource()" />
   <header class="editor-topbar">
-    <img class="topbar-logo" src="/assets/branchet-mark.svg" alt="" />
+    <button class="workspace-brand" type="button" (click)="goBack()" aria-label="Branchet – All resumes" title="All resumes">
+      <img class="topbar-logo" src="/assets/branchet-mark.svg" alt="" />
+      Branchet
+    </button>
     <nav class="resume-crumb" aria-label="Current resume">
-      <button class="crumb-home" type="button" (click)="goBack()" aria-label="All resumes" title="All resumes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-6v-6h-4v6H4z" /></svg></button>
-      <span class="crumb-slash">/</span>
       <span id="project-title" class="crumb-project" [title]="project.name">{{ project.name }}</span>
       <span class="crumb-slash">/</span>
       <app-variant-picker [variants]="variants()" [selected]="variant()" [disabled]="loading() || busy()" (selectedChange)="switchVariant($event)" />
@@ -12,15 +21,15 @@
     <span class="save-state" aria-live="polite">{{ busy() ? 'Saving…' : changed ? 'Unsaved' : 'Saved' }}</span>
     <span class="topbar-spacer"></span>
     @if (searchOpen()) {
-      <input class="topbar-search" aria-label="Search resume source" placeholder="Find in source" [value]="searchQuery()" (input)="searchQuery.set($any($event.target).value)" (keydown.enter)="findInSource()" (keydown.escape)="searchOpen.set(false)" autofocus />
+      <input type="search" enterkeyhint="search" class="topbar-search" aria-label="Search resume source" placeholder="Find in source" [value]="searchQuery()" (input)="searchQuery.set($any($event.target).value)" (keydown.enter)="findInSource()" (keydown.escape)="searchOpen.set(false)" autofocus />
     } @else {
       <button class="topbar-action search-action" type="button" (click)="searchOpen.set(true)" title="Search (Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4" /></svg><span>Search <kbd>Ctrl K</kbd></span></button>
     }
     <label class="version-message"><span class="sr-only">Version note</span><input type="text" maxlength="120" [value]="versionMessage()" (input)="versionMessage.set($any($event.target).value)" placeholder="Version note" [disabled]="loading() || busy()" /></label>
-    <button class="topbar-action save-action" type="button" [disabled]="!canSave || busy() || loading()" (click)="saveVersion()" title="Save version"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6" /></svg><span>Save version</span></button>
-    <button class="topbar-action share-action" type="button" (click)="panel.set('sharing')" title="Share and view link analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H5v10h14V11h-1" /></svg><span>Share</span></button>
-    <button class="topbar-action" type="button" (click)="downloadSource()" title="Export resume files as a ZIP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 20h16" /></svg><span>Export</span></button>
-    <button class="topbar-action compile-action" type="button" [disabled]="busy() || loading() || isCompiling || !source().trim()" (click)="compile()" title="Compile PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z" /></svg><span>{{ isCompiling ? 'Compiling…' : 'Compile' }}</span></button>
+    <button class="topbar-action save-action" type="button" [disabled]="!canSave || busy() || loading()" (click)="saveVersion()" aria-label="Save version" title="Save version"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6" /></svg><span>Save version</span></button>
+    <button class="topbar-action share-action" type="button" (click)="selectPanel('sharing')" title="Share and view link analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H5v10h14V11h-1" /></svg><span>Share</span></button>
+    <button class="topbar-action export-action" type="button" (click)="downloadSource()" title="Export resume files as a ZIP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 20h16" /></svg><span>Export</span></button>
+    <button class="topbar-action compile-action" type="button" [disabled]="busy() || loading() || isCompiling || !source().trim()" (click)="compile()" aria-label="Compile PDF" title="Compile PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z" /></svg><span>{{ isCompiling ? 'Compiling…' : 'Compile' }}</span></button>
     <div class="account-wrap">
       <button class="account-avatar" type="button" [attr.aria-expanded]="accountOpen()" (click)="accountOpen.set(!accountOpen())" [attr.aria-label]="'Account menu for ' + (auth.user()?.displayName || auth.user()?.email || 'your account')" title="Account">{{ (auth.user()?.displayName || auth.user()?.email || 'P').slice(0, 1).toUpperCase() }}</button>
       @if (accountOpen()) {
@@ -67,15 +76,17 @@
     </div>
   }
 
-  <section class="editor-workspace" aria-label="Resume editor and PDF preview">
+  <section [class.show-preview]="previewOpen()" class="editor-workspace" aria-label="Resume editor and PDF preview">
     <div class="work-panel" [style.flex-basis.%]="panelRatio()">
-      @if (panel() === 'editor' || panel() === 'history') {
-        <header class="panel-header">
-          <div class="file-label"><div><strong>{{ panel() === 'editor' ? 'main.tex' : 'Saved versions' }}</strong><small>{{ panel() === 'editor' ? 'LaTeX source · ' + variant() : versions().length + ' ' + (versions().length === 1 ? 'version' : 'versions') }}</small></div></div>
-          @if (panel() === 'editor') { <nav class="section-jumps" aria-label="Jump to resume section"><button type="button" (click)="jumpToSection('Experience')">Experience</button><button type="button" (click)="jumpToSection('Projects')">Projects</button><button type="button" (click)="jumpToSection('Skills')">Skills</button></nav> }
-        </header>
-      }
       @if (panel() === 'editor') {
+        <header class="panel-header">
+          <div class="file-label"><div><strong>main.tex</strong><small>LaTeX source · {{ variant() }}</small></div></div>
+          <nav class="section-jumps" aria-label="Jump to resume section">
+            <button type="button" (click)="jumpToSection('Experience')">Experience</button>
+            <button type="button" (click)="jumpToSection('Projects')">Projects</button>
+            <button type="button" (click)="jumpToSection('Skills')">Skills</button>
+          </nav>
+        </header>
         @if (loading()) {
           <div class="panel-loading" role="status">Loading this resume…</div>
         } @else {
@@ -83,6 +94,10 @@
         }
         <footer class="editor-footer"><span><i class="file-status" [class.status-unsaved]="changed"></i>{{ changed ? 'Unsaved draft' : 'All changes saved' }}</span><span>UTF-8 <i class="footer-divider">·</i> LaTeX</span></footer>
       } @else if (panel() === 'history') {
+        <header class="history-heading">
+          <h2>Saved versions</h2>
+          @if (!loading()) { <span>{{ versions().length }}</span> }
+        </header>
         <div class="history-list">
           @if (loading()) { <div class="panel-loading" role="status">Loading saved versions…</div> }
           @else if (!versions().length) { <div class="history-empty"><span class="empty-version-mark" aria-hidden="true">↥</span><strong>No saved versions yet.</strong><p>Save the current draft to start a clear, named history.</p></div> }
@@ -119,12 +134,23 @@
       </footer>
     </div>
   </section>
+  <app-mobile-dock [panel]="panel()" [preview]="previewOpen()" [building]="isCompiling"
+    (choose)="selectPanel($event)" (togglePdf)="togglePreview()" />
   <nav class="tool-dock" aria-label="Resume tools">
-    <button type="button" [class.dock-active]="panel() === 'editor'" [attr.aria-current]="panel() === 'editor' ? 'page' : null" (click)="panel.set('editor')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4m8-8 4 4-4 4" /></svg><span>Editor</span></button>
-    <button type="button" [class.dock-active]="panel() === 'ai-chat'" [attr.aria-current]="panel() === 'ai-chat' ? 'page' : null" (click)="panel.set('ai-chat')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg><span>AI chat</span></button>
-    <button type="button" [class.dock-active]="panel() === 'job-match'" [attr.aria-current]="panel() === 'job-match' ? 'page' : null" (click)="panel.set('job-match')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Job match</span></button>
-    <button type="button" [class.dock-active]="panel() === 'ats'" [attr.aria-current]="panel() === 'ats' ? 'page' : null" (click)="panel.set('ats')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg><span>ATS check</span></button>
-    <button type="button" [class.dock-active]="panel() === 'history'" [attr.aria-current]="panel() === 'history' ? 'page' : null" (click)="panel.set('history')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6L4 8m0-5v5h5m3 0v4l3 2" /></svg><span>History</span><span class="dock-count">{{ versions().length }}</span></button>
-    <button type="button" [class.dock-active]="panel() === 'library'" [attr.aria-current]="panel() === 'library' ? 'page' : null" (click)="panel.set('library')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zm5 0h5v16h-5zm6 1 4 1-3 14-4-1z" /></svg><span>Library</span></button>
+    <div class="dock-row">
+      <ng-container [ngTemplateOutlet]="dockButtons" />
+    </div>
+    <!-- The clipped copy keeps text dark only under the moving highlight. -->
+    <div class="dock-row dock-highlight" inert aria-hidden="true">
+      <ng-container [ngTemplateOutlet]="dockButtons" />
+    </div>
+    <ng-template #dockButtons>
+      <button type="button" [class.dock-active]="panel() === 'editor'" [attr.aria-current]="panel() === 'editor' ? 'page' : null" (click)="selectPanel('editor')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4m8-8 4 4-4 4" /></svg><span>Editor</span></button>
+      <button type="button" [class.dock-active]="panel() === 'ai-chat'" [attr.aria-current]="panel() === 'ai-chat' ? 'page' : null" (click)="selectPanel('ai-chat')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg><span>AI chat</span></button>
+      <button type="button" [class.dock-active]="panel() === 'job-match'" [attr.aria-current]="panel() === 'job-match' ? 'page' : null" (click)="selectPanel('job-match')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Job match</span></button>
+      <button type="button" [class.dock-active]="panel() === 'ats'" [attr.aria-current]="panel() === 'ats' ? 'page' : null" (click)="selectPanel('ats')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg><span>ATS check</span></button>
+      <button type="button" [class.dock-active]="panel() === 'history'" [attr.aria-current]="panel() === 'history' ? 'page' : null" (click)="selectPanel('history')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6L4 8m0-5v5h5m3 0v4l3 2" /></svg><span>History</span><span class="dock-count">{{ versions().length }}</span></button>
+      <button type="button" [class.dock-active]="panel() === 'library'" [attr.aria-current]="panel() === 'library' ? 'page' : null" (click)="selectPanel('library')"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zm5 0h5v16h-5zm6 1 4 1-3 14-4-1z" /></svg><span>Library</span></button>
+    </ng-template>
   </nav>
 </main>
