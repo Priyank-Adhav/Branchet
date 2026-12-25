@@ -48,11 +48,14 @@ public class ProjectPreviewController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Preview source hash is invalid.");
         }
         UUID ownerId = users.requireGoogleUser(principal.getSubject()).id();
-        CompileJobOwnerStore.PreviewArtifact artifact = previews.latestPreview(ownerId, projectId, sourceHash)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No saved PDF preview is available."));
+        var preview = previews.latestPreview(ownerId, projectId, sourceHash);
+        if (preview.isEmpty()) {
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        }
+        var artifact = preview.get();
         Path pdf = outputDirectory.resolve(artifact.jobId() + ".pdf").normalize();
         if (!pdf.startsWith(outputDirectory) || !Files.isRegularFile(pdf)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The saved PDF preview is no longer available.");
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
