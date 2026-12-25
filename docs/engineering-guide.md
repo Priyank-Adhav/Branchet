@@ -96,9 +96,9 @@ docker build -f infra/latex/Dockerfile -t resume-texlive-sandbox:production infr
 
 Use [the production environment template](../.env.production.example) to create a private settings file outside the repository. The current deployment uses `~/.branchet.env` with permissions set to 600. Generate unique secrets and keep them stable across restarts. Set `ROOTLESS_DOCKER_SOCKET` to the rootless daemon socket and `ROOTLESS_DOCKER_GID` to its group ID (`stat -c '%g' /run/user/1000/docker.sock`).
 
-Set `API_HOST` to a hostname that resolves to the instance and can receive a public TLS certificate. Let's Encrypt rejected the default EC2 hostname in this deployment, so the demo uses an IP-based `sslip.io` hostname. If the public IP changes, update the hostname and both settings below.
+Set `API_HOST` to a hostname that resolves to the instance and can receive a public TLS certificate. Let's Encrypt rejected the default EC2 hostname in this deployment, so the demo uses an IP-based `sslip.io` hostname. If the public IP changes, update both API_HOST and the Vercel build variable, then redeploy.
 
-- Google OAuth authorized redirect URI: `https://<API_HOST>/login/oauth2/code/google`
+- Set `FRONTEND_URL` and `FRONTEND_ORIGINS` to the canonical frontend origin without a trailing slash. Register `https://branchet.vercel.app/login/oauth2/code/google` in Google OAuth for this deployment.
 - Vercel production build variable: `BRANCHET_API_BASE_URL=https://<API_HOST>`. Redeploy the frontend after changing this value.
 
 Allow inbound TCP 80 and 443 in the EC2 security group. Restrict SSH to your own IP and keep the API, PostgreSQL and Kafka ports private.
@@ -111,7 +111,7 @@ sudo docker compose -f compose.production.yaml --env-file ~/.branchet.env ps
 sudo docker compose -f compose.production.yaml --env-file ~/.branchet.env logs --tail=100 caddy core-api compile-worker
 ```
 
-Caddy obtains and renews the HTTPS certificate for `API_HOST` and proxies requests to the API. The production profile sets secure cross-site session cookies for the Vercel frontend. Compiler containers still have no network and use gVisor, but the rootless Docker service has aggregate resource limits rather than per-job CPU/memory limits; keep compile concurrency at one and retain the wall-clock timeout. Do not mount the rootful Docker socket into any application container.
+Caddy obtains and renews the HTTPS certificate for `API_HOST` and proxies requests to the API. Vercel forwards the Google sign-in and callback paths and /api requests to Caddy. Start sign-in on the canonical frontend domain so the browser sends the same Secure, SameSite=Lax session cookie on the callback. Preview domains do not share this cookie. Compiler containers still have no network and use gVisor, but the rootless Docker service has aggregate resource limits rather than per-job CPU/memory limits; keep compile concurrency at one and retain the wall-clock timeout. Do not mount the rootful Docker socket into any application container.
 
 ## Local load test
 
