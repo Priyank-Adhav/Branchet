@@ -4,4 +4,39 @@
 .zoom-controls { display: flex; align-items: center; gap: 4px; }.zoom-controls button { min-width: 31px; height: 31px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--ink); font-size: 16px; cursor: pointer; }.zoom-controls button:hover:not(:disabled) { border-color: var(--sunflower); background: var(--sunflower); color: var(--charcoal); }.zoom-controls button:disabled { opacity: .42; cursor: default; }.zoom-controls output { min-width: 42px; color: var(--ink); font: 12px var(--font-mono); text-align: center; }.zoom-controls .fit-button, .zoom-controls .download-button { padding-inline: 11px; font-size: 12px; font-weight: 650; }.zoom-controls .download-button { border-color: var(--charcoal); background: var(--charcoal); color: white; }.zoom-controls .download-button:hover:not(:disabled) { border-color: var(--sunflower); background: var(--sunflower); color: var(--charcoal); }
 .pdf-pages { position: relative; display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; align-items: safe center; gap: 0; overflow: auto; padding: 0; border-radius: inherit; scrollbar-width: none; -ms-overflow-style: none; }.pdf-pages::-webkit-scrollbar { display: none; width: 0; height: 0; }.pdf-page { width: max-content; flex: none; background: var(--preview-paper); }.pdf-page canvas { display: block; max-width: none; background: #fff; }
 .pdf-placeholder { display: flex; min-height: 240px; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: 20px; color: var(--muted); text-align: center; }.placeholder-mark { display: grid; width: 50px; height: 60px; place-items: center; border: 1px solid #deddd5; border-radius: 5px; background: #fff; color: #66645a; font: 12px var(--font-mono); box-shadow: 0 4px 12px rgb(26 33 30 / 10%); }.pdf-placeholder strong { color: var(--ink); font-size: 15px; font-weight: 700; }.pdf-placeholder p { max-width: 260px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }.pdf-loading { position: absolute; z-index: 1; top: 10px; left: 50%; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-raised); color: var(--ink); font-size: 12px; transform: translateX(-50%); }.pdf-error { display: grid; gap: 7px; max-width: 370px; margin: auto; padding: 15px; border: 1px solid var(--danger-line); border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: 12px; line-height: 1.5; }
-@media (max-width: 760px) { .pdf-toolbar { bottom: 8px; min-height: 35px; gap: 4px; }.zoom-controls { gap: 2px; }.zoom-controls button { min-width: 27px; height: 27px; padding-inline: 6px; border-radius: 8px; }.zoom-controls .fit-button, .zoom-controls .download-button { padding-inline: 7px; font-size: 12px; }.page-count { font-size: 12px; } }
+.rendered-pages { display: contents; }
+.download-button svg { display: none; }
+@media (max-width: 850px) {
+  .pdf-toolbar {
+    position: static;
+    order: 1;
+    transform: none;
+    flex: none;
+    justify-content: center;
+    padding: 4px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .page-count { white-space: nowrap; font-size: 13px; }
+  .zoom-controls { gap: 4px; }
+  .zoom-controls button {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    font-size: 19px;
+  }
+  .zoom-controls output { font-size: 14px; }
+  .zoom-controls .fit-button { font-size: 13px; padding-inline: 9px; }
+  .zoom-controls .download-button { background: var(--ink); color: var(--card); padding-inline: 8px; }
+  .download-button svg { display: block; }
+  .download-button span { display: none; }
+  .pdf-placeholder { min-height: min-content; }
+  .pdf-placeholder p, .pdf-error { font-size: 14px; }
+  .pdf-loading { white-space: nowrap; }
+}
+@media (max-width: 365px) {
+  .page-count { display: none; }
+}

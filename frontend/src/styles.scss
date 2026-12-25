@@ -125,3 +125,17 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .cm-editor .cm-content ::selection { background: var(--selection-bg); color: var(--selection-ink); }
 .cm-cursor, .cm-dropCursor { border-left-color: var(--accent-deep); }
 .cm-focused { outline: none; }
+
+/* CodeMirror creates its own elements outside Angular's scoped styles. */
+@media (max-width: 850px) {
+  app-latex-editor .cm-editor { font-size: 16px; line-height: 1.55; }
+  app-latex-editor .cm-editor .cm-gutters {
+    min-width: 34px;
+    font-size: 12px;
+    line-height: 24.8px;
+  }
+  app-latex-editor .cm-editor .cm-line { padding-inline: 7px; }
+  app-latex-editor .cm-scroller { overscroll-behavior: contain; }
+  app-latex-editor .cm-editor .cm-content { padding-block: 8px 40px; }
+  app-latex-editor .cm-editor .cm-lineWrapping { overflow-wrap: anywhere; }
+}

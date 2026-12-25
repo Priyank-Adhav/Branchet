@@ -13,6 +13,9 @@ export class PdfPreviewComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() data: Blob | null = null;
   @ViewChild('pages', { static: true }) private pagesElement!: ElementRef<HTMLDivElement>;
 
+  @ViewChild('renderedPages', { static: true }) private renderedPages!: ElementRef<HTMLDivElement>;
+  private renderedWidth = 0;
+
   protected readonly zoom = signal(1);
   protected readonly pageCount = signal(0);
   protected readonly loading = signal(false);
@@ -35,6 +38,7 @@ export class PdfPreviewComponent implements AfterViewInit, OnChanges, OnDestroy 
     const container = this.pagesElement.nativeElement;
     this.resizeObserver = new ResizeObserver(() => {
       window.clearTimeout(this.resizeTimer);
+      if (!container.clientWidth || container.clientWidth === this.renderedWidth) return;
       this.resizeTimer = window.setTimeout(() => void this.renderPages(), 90);
     });
     this.resizeObserver.observe(container);
@@ -74,11 +78,15 @@ export class PdfPreviewComponent implements AfterViewInit, OnChanges, OnDestroy 
     const generation = ++this.generation;
     this.renderGeneration++;
     this.cancelRenderTasks();
-    await this.documentTask?.destroy();
+    const previousTask = this.documentTask;
     this.documentTask = null;
     this.pdf = null;
     this.pageCount.set(0);
-    this.pagesElement.nativeElement.replaceChildren();
+    this.renderedPages.nativeElement.replaceChildren();
+    this.renderedWidth = 0;
+    this.pagesElement.nativeElement.scrollTo(0, 0);
+    await previousTask?.destroy();
+    if (generation !== this.generation) return;
     this.zoom.set(1);
     this.error.set('');
 
@@ -95,8 +103,9 @@ export class PdfPreviewComponent implements AfterViewInit, OnChanges, OnDestroy 
       if (generation !== this.generation) return;
       pdfjs.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.mjs';
       this.documentTask = pdfjs.getDocument({ data: bytes });
-      this.pdf = await this.documentTask.promise;
+      const pdf = await this.documentTask.promise;
       if (generation !== this.generation) return;
+      this.pdf = pdf;
       this.pageCount.set(this.pdf.numPages);
       await this.renderPages(generation);
     } catch (reason) {
@@ -110,18 +119,31 @@ export class PdfPreviewComponent implements AfterViewInit, OnChanges, OnDestroy 
   private async renderPages(expectedGeneration = this.generation): Promise<void> {
     const pdf = this.pdf;
     if (!pdf || expectedGeneration !== this.generation) return;
+    const container = this.pagesElement.nativeElement;
+    const availableWidth = container.clientWidth;
+    if (!availableWidth) return;
+    const previousWidth = this.renderedPages.nativeElement.querySelector('canvas')?.clientWidth;
+    const scaleChange = previousWidth ? availableWidth * this.zoom() / previousWidth : 1;
+    const scrollTop = container.scrollTop * scaleChange;
+    const center = previousWidth && previousWidth > availableWidth
+      ? (container.scrollLeft + availableWidth / 2) / previousWidth
+      : 0.5;
+    const scrollLeft = availableWidth * (center * this.zoom() - 0.5);
+    let restoringPosition = true;
     const renderGeneration = ++this.renderGeneration;
     this.cancelRenderTasks();
-    const container = this.pagesElement.nativeElement;
-    container.replaceChildren();
+    const pages = this.renderedPages.nativeElement;
+    pages.replaceChildren();
+    this.renderedWidth = availableWidth;
+    this.error.set('');
     this.loading.set(true);
-    const availableWidth = Math.max(1, container.clientWidth);
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
     try {
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         if (expectedGeneration !== this.generation || renderGeneration !== this.renderGeneration) return;
         const page = await pdf.getPage(pageNumber);
+        if (renderGeneration !== this.renderGeneration) return;
         const base = page.getViewport({ scale: 1 });
         const viewport = page.getViewport({ scale: availableWidth / base.width * this.zoom() });
         const canvas = document.createElement('canvas');
@@ -135,7 +157,13 @@ export class PdfPreviewComponent implements AfterViewInit, OnChanges, OnDestroy 
         const frame = document.createElement('div');
         frame.className = 'pdf-page';
         frame.append(canvas);
-        container.append(frame);
+        frame.style.flex = 'none';
+        canvas.style.display = 'block';
+        pages.append(frame);
+        if (restoringPosition) {
+          container.scrollTo(scrollLeft, scrollTop);
+          restoringPosition = container.scrollTop + 1 < scrollTop;
+        }
         const task = page.render({
           canvas,
           canvasContext: context,

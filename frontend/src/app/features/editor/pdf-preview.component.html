@@ -1,15 +1,21 @@
 <section class="pdf-viewer" [attr.aria-busy]="loading()">
   <div class="pdf-toolbar" role="group" aria-label="PDF zoom controls">
-    @if (data) { <span class="page-count">{{ pageCount() }} {{ pageCount() === 1 ? 'page' : 'pages' }}</span> }
+    @if (pageCount()) { <span class="page-count">{{ pageCount() }} {{ pageCount() === 1 ? 'page' : 'pages' }}</span> }
     <div class="zoom-controls">
       <button type="button" aria-label="Zoom out" title="Zoom out" [disabled]="!data || zoom() <= 0.5" (click)="changeZoom(-0.1)">−</button>
       <output aria-live="polite">{{ (zoom() * 100) | number:'1.0-0' }}%</output>
       <button type="button" aria-label="Zoom in" title="Zoom in" [disabled]="!data || zoom() >= 2.5" (click)="changeZoom(0.1)">＋</button>
       <button class="fit-button" type="button" [disabled]="!data || zoom() === 1" (click)="fitWidth()">Fit width</button>
-      <button class="download-button" type="button" [disabled]="!data" (click)="download()">Download</button>
+      <button class="download-button" type="button" [disabled]="!data" (click)="download()" aria-label="Download PDF" title="Download PDF">
+        <span>Download</span>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>
+        </svg>
+      </button>
     </div>
   </div>
   <div class="pdf-pages" #pages aria-label="Compiled resume PDF">
+    <div class="rendered-pages" #renderedPages></div>
     @if (!data && !loading()) {
       <div class="pdf-placeholder" role="status"><span class="placeholder-mark">PDF</span><strong>Your preview will appear here.</strong><p>Compile the current draft to see the document.</p></div>
     }

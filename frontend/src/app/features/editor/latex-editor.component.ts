@@ -93,6 +93,12 @@ export class LatexEditorComponent implements AfterViewInit, OnChanges, OnDestroy
         latexHighlighting,
         latexHighlightTheme,
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({
+          'aria-label': 'LaTeX source',
+          autocorrect: 'off',
+          autocapitalize: 'off',
+          spellcheck: 'false',
+        }),
         this.editable.of(EditorView.editable.of(!this.disabled)),
         EditorView.updateListener.of(update => {
           if (update.docChanged && !this.applyingInput) this.valueChange.emit(update.state.doc.toString());
