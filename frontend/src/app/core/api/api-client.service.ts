@@ -40,12 +40,14 @@ export class ApiClient {
     await this.request<void>('DELETE', path);
   }
 
-  async getBlob(path: string): Promise<Blob> {
+  async getBlob(path: string): Promise<Blob | null> {
     try {
-      return await firstValueFrom(this.http.get(`${API_BASE_URL}${path}`, {
+      const response = await firstValueFrom(this.http.get(`${API_BASE_URL}${path}`, {
         withCredentials: true,
+        observe: 'response',
         responseType: 'blob',
       }));
+      return response.status === 204 ? null : response.body;
     } catch (error) {
       throw this.toApiError(error);
     }

@@ -439,6 +439,7 @@ export class ResumeEditorComponent implements OnChanges, OnDestroy {
   private async loadPdf(job: CompileJob, generation: number, compiledSource: string): Promise<void> {
     try {
       const data = await this.api.getBlob('/api/compiles/' + job.id + '/pdf');
+      if (!data) throw new Error('The compiled PDF is unavailable.');
       if (generation === this.compileGeneration && !this.destroyed) {
         this.previewGeneration++;
         this.pdfData.set(data);
@@ -454,19 +455,17 @@ export class ResumeEditorComponent implements OnChanges, OnDestroy {
     const projectId = this.project.id;
     try {
       const hash = await this.sha256(content);
-      let data: Blob;
-      let matchesCurrent = true;
-      try {
-        data = await this.api.getBlob('/api/projects/' + projectId + '/preview?sourceHash=' + hash);
-      } catch {
-        data = await this.api.getBlob('/api/projects/' + projectId + '/preview');
-        matchesCurrent = false;
-      }
+      const path = '/api/projects/' + projectId + '/preview';
+      const exact = await this.api.getBlob(path + '?sourceHash=' + hash);
+      const data = exact ?? await this.api.getBlob(path);
       if (generation !== this.previewGeneration || projectId !== this.project.id || this.destroyed) return;
       this.pdfData.set(data);
-      this.previewSource.set(matchesCurrent ? content : null);
+      this.previewSource.set(exact ? content : null);
     } catch {
-      // A project may not have a successful compile yet. Keep the purposeful empty preview state.
+      if (generation !== this.previewGeneration || projectId !== this.project.id || this.destroyed) return;
+      this.pdfData.set(null);
+      this.previewSource.set(null);
+      this.error.set('Could not load the saved PDF. Try compiling again.');
     }
   }
 
